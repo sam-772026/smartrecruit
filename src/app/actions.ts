@@ -11,8 +11,9 @@ import { parseSydneyLocal } from "@/lib/time";
 import type { Role } from "@prisma/client";
 
 export async function signIn(formData: FormData) {
-  const kind = String(formData.get("kind")) as "worker" | "facility" | "rto";
-  const id = String(formData.get("id") ?? "rto");
+  const kind = String(formData.get("kind"));
+  if (kind !== "worker" && kind !== "facility" && kind !== "rto" && kind !== "ops") redirect("/");
+  const id = String(formData.get("id") ?? "rto").slice(0, 60);
   await setSession({ kind, id });
   redirect(`/${kind}`);
 }

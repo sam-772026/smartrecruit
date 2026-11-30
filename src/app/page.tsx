@@ -76,6 +76,14 @@ export default async function Home() {
             <input type="hidden" name="id" value="rto" />
             <button className="w-full rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">Open as RTO admin</button>
           </form>
+        
+          <h2 className="mt-6 font-semibold">CareMatch ops</h2>
+          <p className="mb-4 text-sm text-zinc-600">Verify checks and review flagged interviews.</p>
+          <form action={signIn}>
+            <input type="hidden" name="kind" value="ops" />
+            <input type="hidden" name="id" value="K. Morgan" />
+            <button className="w-full rounded-lg bg-white px-3 py-2 text-sm font-semibold text-ink ring-1 ring-inset ring-zinc-300 hover:bg-zinc-50">Open the review queue</button>
+          </form>
         </section>
       </div>
     </main>

@@ -2,12 +2,14 @@
  * Demo data for the Western Sydney pilot. Dates are relative to today so the demo stays current.
  * All people and organisations are fictional.
  */
+import { CREDENTIAL_LABELS } from "../src/lib/compliance";
 import { PrismaClient, type CredentialType, type Role, type VisaType, type PipelineStage } from "@prisma/client";
 import { sydneyAt } from "../src/lib/time";
 import { stubProvider } from "../src/lib/ai/stub";
 import { createHash } from "node:crypto";
 import { runExpiryAlerts } from "../src/lib/alerts-job";
 import { unitForSkill } from "../src/lib/badges";
+import { openTask } from "../src/lib/review";
 import { QUESTIONS, VIDEO_PROMPTS, SAMPLE_TRANSCRIPTS, interviewBand, interviewScore, reviewReason, type InterviewRole } from "../src/lib/ai/rubric";
 
 // Model answers used for sample profiles. Real workers type their own.
@@ -132,6 +134,7 @@ const workers: Seed[] = [
 
 async function main() {
   await db.auditEvent.deleteMany();
+  await db.reviewTask.deleteMany();
   await db.notification.deleteMany();
   await db.refresherBooking.deleteMany();
   await db.refresherSession.deleteMany();
@@ -202,12 +205,13 @@ async function main() {
       const qs = QUESTIONS[role];
       const answers = qs.map((q) => ({ questionId: q.id, answer: SAMPLE_ANSWERS[q.id] }));
       const result = await stubProvider.scoreInterview(role, qs.map((q) => ({ question: q, answer: SAMPLE_ANSWERS[q.id] })));
-      await db.interview.create({
+      const iv = await db.interview.create({
         data: {
           workerId: created.id, role, status: "COMPLETED", answers, result, score: interviewScore(result), band: interviewBand(result),
           reviewReason: reviewReason(result, created.id), provider: "sample data", completedAt: days(-30),
         },
       });
+      if (iv.reviewReason) await openTask(db, "INTERVIEW", iv.id, created.id, iv.reviewReason, at(-1, 9));
     }
     if (w.video) {
       const prompt = VIDEO_PROMPTS[workers.indexOf(w) % VIDEO_PROMPTS.length];
@@ -228,7 +232,7 @@ async function main() {
   const past = async (facilityId: string, setting: "AGED_CARE" | "NDIS" | "COMMUNITY", role: Role, day: number, h1: number, h2: number, worker: string) => {
     await db.shift.create({
       data: {
-        facilityId, setting, role, startsAt: at(day, h1), endsAt: at(day, h2), hourlyRate: 38.5, status: "BOOKED",
+        facilityId, setting, role, startsAt: at(day, h1), endsAt: at(day, h2), hourlyRate: 38.5, status: "BOOKED", createdAt: at(day - 4, 9),
         bookings: { create: { workerId: ids[worker], status: "ACCEPTED", matchScore: 80, reasons: ["Seeded history"], respondedAt: at(day - 2, 10) } },
       },
     });
@@ -298,6 +302,15 @@ async function main() {
     await db.refresherSession.create({
       data: { credentialType: type, startsAt: at(day, type === "CPR" ? 9 : 8), endsAt: at(day, type === "CPR" ? 13 : 16), location: campus, capacity: 12 },
     });
+  }
+
+  // Checks waiting for ops. Created at different times so the queue shows on-time, due-soon and overdue.
+  const pending = await db.credential.findMany({ where: { status: "PENDING" } });
+  const ages = [30, 20, 3];
+  for (const [i, c] of pending.entries()) {
+    const when = new Date(now.getTime() - ages[i % ages.length] * 3_600_000);
+    await db.credential.update({ where: { id: c.id }, data: { addedBy: "worker", createdAt: when } });
+    await openTask(db, "CREDENTIAL", c.id, c.workerId, `New ${CREDENTIAL_LABELS[c.type]} to verify`, when);
   }
 
   const sentAlerts = await runExpiryAlerts(db, now);
