@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { audit, loadWorker, toMatchShift, toMatchWorker } from "@/lib/data";
 import { checkEligibility } from "@/lib/compliance";
-import { scoreWorker } from "@/lib/matching";
+import { CULTURE_TAGS, LANGUAGES, scoreWorker } from "@/lib/matching";
 import { clearSession, requireSession, setSession } from "@/lib/session";
 import { parseSydneyLocal } from "@/lib/time";
 import type { Role } from "@prisma/client";
@@ -139,10 +139,11 @@ export async function declineShift(formData: FormData) {
   revalidatePath("/worker");
 }
 
-export async function bookRefresher(formData: FormData) {
-  const s = await requireSession("worker");
-  const type = String(formData.get("type"));
-  // Milestone 3 connects this to the RTO's course calendar. For now it records the request.
-  await audit(`worker:${s.id}`, "renewal.requested", `credential:${type}`);
-  redirect(`/worker?tab=wallet&renewal=${type}`);
+export async function saveFacilityProfile(formData: FormData) {
+  const s = await requireSession("facility");
+  const residentLanguages = formData.getAll("languages").map(String).filter((l) => LANGUAGES.includes(l));
+  const culturalNeeds = formData.getAll("culture").map(String).filter((t) => t in CULTURE_TAGS);
+  await db.facility.update({ where: { id: s.id }, data: { residentLanguages, culturalNeeds } });
+  await audit(`facility:${s.id}`, "facility.profile_updated", `facility:${s.id}`, { residentLanguages, culturalNeeds });
+  redirect("/facility/profile?saved=1");
 }

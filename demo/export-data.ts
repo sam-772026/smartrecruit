@@ -13,6 +13,11 @@ const db = new PrismaClient();
     favourites: await db.favourite.findMany(),
     interviews: await db.interview.findMany(),
     videos: await db.videoIntro.findMany(),
+    // Link hashes stay out of the demo; it opens the supervisor form directly.
+    references: await db.placementReference.findMany({ omit: { tokenHash: true } }),
+    notifications: await db.notification.findMany(),
+    refresherSessions: await db.refresherSession.findMany(),
+    refresherBookings: await db.refresherBooking.findMany(),
   };
   writeFileSync("demo/data.json", JSON.stringify(data, (k, v) => (k === "hourlyRate" || k === "placementHours" ? Number(v) : v)));
   await db.$disconnect();

@@ -68,3 +68,19 @@ matching and stand-in scoring code from `src/lib`, with the database replaced by
 npm run db:reset && npm run demo:data   # refresh demo/data.json from the seed
 npm run demo:build                      # writes demo/dist/carematch-demo.html (one self-contained page)
 ```
+
+## Milestone 3: badges, references, alerts, language and culture
+
+- **Trainer badges** (`/rto/badges`): a trainer signs off a practical skill with how they assessed it. Badges count fully in
+  matching (a completed unit alone counts 0.7). Withdrawn badges stop counting straight away.
+- **Placement references**: students ask from the app (`/worker/reference`) or RTO staff request one (`/rto/references`).
+  Only RTO staff can issue the supervisor's one-time link, so a student can never fill in their own. Links expire after
+  21 days, work once, and only a hash is stored. Supervisors answer at `/reference/<token>` without logging in. A
+  "would hire again" reference adds a reason on shortlists, and counts as familiarity at the same site.
+- **Expiry alerts and refreshers**: reminders at 60, 30 and 7 days and on the day of expiry, each sent once, paused while a
+  refresher is booked (`src/lib/alerts.ts`). In-app now; SMS in milestone 5. Schedule a daily
+  `POST /api/cron/expiry-alerts` with `Authorization: Bearer $CRON_SECRET`. Students book CPR and first aid refreshers in the
+  app; marking them attended in `/rto/refreshers` renews the credential in their wallet.
+- **Language and culture**: facilities list residents' languages and cultural or faith practices (`/facility/profile`);
+  workers optionally list languages and practices they know (`/worker/profile`). Up to 10 points, positive only, never a
+  filter. Cultural items are framed as knowledge, not the worker's own background.

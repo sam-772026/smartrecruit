@@ -3,7 +3,7 @@ import { loadAllWorkers, toMatchWorker } from "@/lib/data";
 import { requireSession } from "@/lib/session";
 import { CREDENTIAL_LABELS, expiringSoon, readiness } from "@/lib/compliance";
 import { daysUntil } from "@/lib/time";
-import { StaffShell } from "@/components/StaffShell";
+import { RtoShell } from "@/components/RtoShell";
 import { Card, Pill, Progress, SectionTitle } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export default async function RtoConsole() {
   const activated = graduates.filter((r) => r.worked > 0).length;
 
   return (
-    <StaffShell title="Western Sydney campus" subtitle="RTO console" nav={[["/rto", "Pipeline"]]}>
+    <RtoShell>
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-4">
           <Metric label="Students and graduates" value={String(rows.length)} />
@@ -137,7 +137,7 @@ export default async function RtoConsole() {
           </ul>
         </Card>
       </div>
-    </StaffShell>
+    </RtoShell>
   );
 }
 

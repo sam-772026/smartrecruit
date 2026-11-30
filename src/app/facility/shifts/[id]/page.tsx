@@ -8,6 +8,7 @@ import { fmtDay, fmtShift } from "@/lib/time";
 import { Button, Card, Pill, SectionTitle } from "@/components/ui";
 import type { InterviewResult, VideoResult } from "@/lib/ai/rubric";
 import { TAG_LABELS, VIDEO_TAG_LABELS } from "@/lib/ai/rubric";
+import { RATING_LABELS, REHIRE_LABELS, SCALE, type RatingKey } from "@/lib/references";
 import { offerShift, toggleFavourite, withdrawOffer } from "../../../actions";
 
 export const dynamic = "force-dynamic";
@@ -133,7 +134,7 @@ export default async function ShiftDetail({ params, searchParams }: { params: Pr
                         {w.suburb}
                         {w.languages.length > 1 ? ` · Speaks ${w.languages.filter((l) => l !== "English").join(", ")}` : ""}
                       </p>
-                      <ScreeningPanel interview={interviewBy.get(m.workerId)} video={videoBy.get(m.workerId)} />
+                      <ScreeningPanel interview={interviewBy.get(m.workerId)} video={videoBy.get(m.workerId)} reference={w.references[0]} badges={w.badges} />
                     </div>
                     <div className="flex items-center gap-2">
                       <Pill tone="green">{m.score}% fit</Pill>
@@ -172,16 +173,40 @@ export default async function ShiftDetail({ params, searchParams }: { params: Pr
   );
 }
 
-function ScreeningPanel({ interview, video }: { interview?: InterviewResult; video?: { id: string; filePath: string | null; promptText: string; result: unknown } }) {
-  if (!interview && !video) return <p className="mt-1 text-xs text-zinc-400">Interview and video intro not done yet</p>;
+type RefView = { facilityName: string; supervisorName: string; supervisorRole: string | null; placementHours: number; wouldRehire: "YES" | "UNSURE" | "NO" | null; comment: string | null } & Record<RatingKey, number | null>;
+type BadgeView = { id: string; label: string; trainerName: string; evidence: string | null };
+
+function ScreeningPanel({ interview, video, reference, badges }: { interview?: InterviewResult; video?: { id: string; filePath: string | null; promptText: string; result: unknown }; reference?: RefView; badges: BadgeView[] }) {
+  if (!interview && !video && !reference) return <p className="mt-1 text-xs text-zinc-400">Interview, video intro and reference not done yet</p>;
   const vr = video?.result as VideoResult | undefined;
+  const parts = [interview && "Interview summary", video && "video intro", reference && "placement reference", badges.length > 0 && "skill sign-offs"].filter(Boolean) as string[];
   return (
     <details className="mt-2 rounded-lg bg-zinc-50 p-2 text-sm">
       <summary className="cursor-pointer text-xs font-semibold text-zinc-600">
-        {interview ? "Interview summary" : ""}
-        {interview && video ? " and " : ""}
-        {video ? "video intro" : ""}
+        {parts.map((p, i) => (i === 0 ? p : i === parts.length - 1 ? ` and ${p}` : `, ${p}`)).join("")}
       </summary>
+      {reference && (
+        <div className="mt-2">
+          <p className="text-xs font-semibold text-zinc-500">
+            Placement reference · {reference.supervisorName}, {reference.supervisorRole} at {reference.facilityName} ({reference.placementHours} h)
+          </p>
+          <p className="font-medium">{reference.wouldRehire ? REHIRE_LABELS[reference.wouldRehire] : ""}</p>
+          <p className="flex flex-wrap gap-x-3 text-xs text-zinc-600">
+            {(Object.keys(RATING_LABELS) as RatingKey[]).map((k) => (
+              <span key={k}>{RATING_LABELS[k]}: <b>{SCALE[reference[k] ?? 0]}</b></span>
+            ))}
+          </p>
+          {reference.comment && <p className="mt-1 text-xs italic text-zinc-600">&ldquo;{reference.comment}&rdquo;</p>}
+        </div>
+      )}
+      {badges.length > 0 && (
+        <div className="mt-2">
+          <p className="text-xs font-semibold text-zinc-500">Skills signed off by trainers</p>
+          {badges.map((b) => (
+            <p key={b.id} className="text-xs text-zinc-600"><b>{b.label}</b> · {b.trainerName}{b.evidence ? `: ${b.evidence}` : ""}</p>
+          ))}
+        </div>
+      )}
       {interview && (
         <div className="mt-2">
           <p>{interview.summary}</p>

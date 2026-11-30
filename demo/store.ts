@@ -4,17 +4,26 @@
  */
 import raw from "./data.json";
 import type { MatchShift, MatchWorker } from "../src/lib/matching";
-import type { CredentialLike, Role, Setting, VisaType } from "../src/lib/compliance";
+import type { CredentialLike, CredentialType, Role, Setting, VisaType } from "../src/lib/compliance";
 
 export type Credential = CredentialLike & { id: string; number: string | null; verifiedBy: string | null };
-export type Badge = { id: string; skill: string; label: string; trainerName: string; verifiedAt: Date };
+export type Badge = { id: string; skill: string; label: string; trainerName: string; verifiedAt: Date; evidence: string | null; unitCode: string | null; revokedAt: Date | null; revokedReason: string | null };
 export type Worker = {
   id: string; name: string; studentId: string | null; cohortId: string | null; stage: string; suburb: string; lat: number; lng: number;
   visaType: VisaType; qualifiedRoles: Role[]; unitsCompleted: string[]; placementHours: number; languages: string[];
-  interviewDone: boolean; videoIntroDone: boolean; graduatedAt: Date | null; credentials: Credential[]; badges: Badge[];
+  interviewDone: boolean; videoIntroDone: boolean; graduatedAt: Date | null; credentials: Credential[]; badges: Badge[]; culturalKnowledge: string[];
 };
 export type Cohort = { id: string; course: string; intake: string; breakStart: Date | null; breakEnd: Date | null };
-export type Facility = { id: string; name: string; setting: Setting; suburb: string; lat: number; lng: number };
+export type Facility = { id: string; name: string; setting: Setting; suburb: string; lat: number; lng: number; residentLanguages: string[]; culturalNeeds: string[] };
+export type Reference = {
+  id: string; workerId: string; facilityId: string | null; facilityName: string; supervisorName: string; supervisorEmail: string; supervisorRole: string | null;
+  placementHours: number; status: "REQUESTED" | "SUBMITTED" | "DECLINED" | "EXPIRED"; requestedBy: string; linkIssuedAt: Date | null; expiresAt: Date | null;
+  reliability: number | null; careQuality: number | null; teamwork: number | null; communication: number | null; wouldRehire: "YES" | "UNSURE" | "NO" | null;
+  comment: string | null; submittedAt: Date | null; createdAt: Date;
+};
+export type Notice = { id: string; workerId: string; kind: string; title: string; body: string; dedupeKey: string | null; createdAt: Date; readAt: Date | null };
+export type RefresherSession = { id: string; credentialType: CredentialType; startsAt: Date; endsAt: Date; location: string; capacity: number };
+export type RefresherBooking = { id: string; sessionId: string; workerId: string; status: "BOOKED" | "CANCELLED" | "ATTENDED" | "NO_SHOW"; createdAt: Date };
 export type Shift = {
   id: string; facilityId: string; role: Role; setting: Setting; startsAt: Date; endsAt: Date; skills: string[]; involvesChildren: boolean;
   language: string | null; hourlyRate: number; notes: string | null; status: "OPEN" | "OFFERED" | "BOOKED" | "CANCELLED";
@@ -26,9 +35,10 @@ export type Video = { id: string; workerId: string; promptKey: string; promptTex
 export interface Db {
   cohorts: Cohort[]; workers: Worker[]; facilities: Facility[]; shifts: Shift[]; bookings: Booking[];
   favourites: { facilityId: string; workerId: string }[]; interviews: Interview[]; videos: Video[];
+  references: Reference[]; notifications: Notice[]; refresherSessions: RefresherSession[]; refresherBookings: RefresherBooking[];
 }
 
-const DATE_KEYS = new Set(["startsAt", "endsAt", "expiresAt", "issuedAt", "verifiedAt", "graduatedAt", "breakStart", "breakEnd", "createdAt", "completedAt", "respondedAt", "consentAt", "deleteAfter"]);
+const DATE_KEYS = new Set(["startsAt", "endsAt", "expiresAt", "issuedAt", "verifiedAt", "graduatedAt", "breakStart", "breakEnd", "createdAt", "completedAt", "respondedAt", "consentAt", "deleteAfter", "submittedAt", "linkIssuedAt", "shareConsentAt", "revokedAt", "readAt"]);
 
 /** Whole days between the snapshot and today, so Sydney wall-clock times stay the same. */
 function dayShift(seededAt: string): number {
@@ -52,7 +62,7 @@ export function freshDb(): Db {
   return revive({ ...raw, seededAt: undefined }, delta) as unknown as Db;
 }
 
-const KEY = "carematch-demo-v1";
+const KEY = "carematch-demo-v2";
 
 export function loadDb(): Db {
   try {
@@ -96,7 +106,8 @@ export function toMatchWorker(db: Db, w: Worker, facilityId: string | null, now 
     id: w.id, name: w.name, visaType: w.visaType, qualifiedRoles: w.qualifiedRoles, credentials: w.credentials,
     acceptedShifts: accepted.map((s) => ({ startsAt: s.startsAt, endsAt: s.endsAt })),
     breakStart: cohort?.breakStart, breakEnd: cohort?.breakEnd, lat: w.lat, lng: w.lng, languages: w.languages,
-    skills: w.badges, unitsCompleted: w.unitsCompleted,
+    skills: w.badges.filter((b) => !b.revokedAt), unitsCompleted: w.unitsCompleted, culturalKnowledge: w.culturalKnowledge,
+    references: db.references.filter((r) => r.workerId === w.id && r.status === "SUBMITTED"),
     priorShiftsHere: facilityId ? done.filter((s) => s.facilityId === facilityId).length : 0,
     totalShifts: done.length,
     isFavourite: facilityId ? db.favourites.some((f) => f.facilityId === facilityId && f.workerId === w.id) : false,
@@ -106,5 +117,6 @@ export function toMatchWorker(db: Db, w: Worker, facilityId: string | null, now 
 
 export function toMatchShift(db: Db, s: Shift): MatchShift {
   const f = db.facilities.find((x) => x.id === s.facilityId)!;
-  return { role: s.role, setting: s.setting, startsAt: s.startsAt, endsAt: s.endsAt, involvesChildren: s.involvesChildren, lat: f.lat, lng: f.lng, skills: s.skills, language: s.language };
+  return { role: s.role, setting: s.setting, startsAt: s.startsAt, endsAt: s.endsAt, involvesChildren: s.involvesChildren, lat: f.lat, lng: f.lng, skills: s.skills, language: s.language,
+    facilityId: s.facilityId, residentLanguages: f.residentLanguages, culturalNeeds: f.culturalNeeds };
 }
