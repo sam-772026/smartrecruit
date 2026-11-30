@@ -1,12 +1,12 @@
-import { StaffShell } from "./StaffShell";
+import { StaffShell, type NavItem } from "./StaffShell";
 
-export const RTO_NAV: [string, string][] = [
-  ["/rto", "Pipeline"],
-  ["/rto/badges", "Badges"],
-  ["/rto/references", "References"],
-  ["/rto/refreshers", "Refreshers and alerts"],
-  ["/rto/import", "Import"],
-  ["/rto/outcomes", "Outcomes"],
+export const RTO_NAV: NavItem[] = [
+  { href: "/rto", label: "Overview", icon: "home", section: "Students" },
+  { href: "/rto/import", label: "Import records", icon: "upload", section: "Students" },
+  { href: "/rto/badges", label: "Skill sign-offs", icon: "award", section: "Quality" },
+  { href: "/rto/references", label: "References", icon: "message", section: "Quality" },
+  { href: "/rto/refreshers", label: "Renewals and alerts", icon: "refresh", section: "Quality" },
+  { href: "/rto/outcomes", label: "Outcomes", icon: "chart", section: "Reports" },
 ];
 
 export function RtoShell({ children }: { children: React.ReactNode }) {

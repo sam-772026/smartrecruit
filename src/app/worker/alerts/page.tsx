@@ -14,15 +14,15 @@ export default async function AlertsPage() {
   const unread = items.filter((n) => !n.readAt).length;
   return (
     <WorkerSubpage title="Alerts">
-      {items.length === 0 && <Card><p className="text-sm text-zinc-600">Nothing yet. We&apos;ll tell you here before anything in your wallet expires.</p></Card>}
+      {items.length === 0 && <Card><p className="text-sm text-muted">Nothing yet. We&apos;ll tell you here before anything in your wallet expires.</p></Card>}
       <div className="space-y-2">
         {items.map((n) => (
           <Card key={n.id} className={`p-3 text-sm ${n.readAt ? "" : "border-l-4 border-l-brand-500"}`}>
             <p className="font-semibold">{n.title}</p>
-            <p className="text-zinc-600">{n.body}</p>
-            <p className="mt-1 flex justify-between text-xs text-zinc-400">
+            <p className="text-muted">{n.body}</p>
+            <p className="mt-1 flex justify-between text-xs text-faint">
               <span>{fmtDay(n.createdAt)}</span>
-              {n.link && <Link href={n.link} className="font-semibold text-brand-700">Open →</Link>}
+              {n.link && <Link href={n.link} className="font-semibold text-accent-ink">Open →</Link>}
             </p>
           </Card>
         ))}
@@ -32,7 +32,7 @@ export default async function AlertsPage() {
           <Button variant="secondary" className="w-full">Mark all as read</Button>
         </form>
       )}
-      <p className="text-xs text-zinc-500">Text message alerts are coming. For now alerts show here and on your home screen.</p>
+      <p className="text-xs text-muted">Text message alerts are coming. For now alerts show here and on your home screen.</p>
     </WorkerSubpage>
   );
 }

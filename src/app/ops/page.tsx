@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
 import { KIND_LABELS, SLA_HOURS, queueOrder, slaState, type TaskKind } from "@/lib/ops";
 import { OpsShell } from "@/components/OpsShell";
-import { Card, Pill } from "@/components/ui";
+import { Card, EmptyState, Notice, PageHeader, Pill } from "@/components/ui";
+import { Icon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -28,37 +29,28 @@ export default async function OpsQueue({ searchParams }: { searchParams: Promise
   return (
     <OpsShell who={s.id}>
       <div className="space-y-4">
-        {sp.done && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Done: {sp.done}. The worker has been told.</div>}
-        {sp.gone && <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">That item was already dealt with.</div>}
-        {!done && (
-          <div className="grid gap-4 sm:grid-cols-4">
-            {(["CREDENTIAL", "INTERVIEW", "VIDEO"] as TaskKind[]).map((k) => (
-              <Card key={k}>
-                <p className="text-sm text-zinc-500">{KIND_LABELS[k]}</p>
-                <p className="text-2xl font-bold">{tasks.filter((t) => t.kind === k).length}</p>
-                <p className="text-xs text-zinc-400">Target: within {SLA_HOURS[k]} h</p>
-              </Card>
-            ))}
-            <Card className={overdue ? "border-rose-200 bg-rose-50" : ""}>
-              <p className="text-sm text-zinc-500">Overdue</p>
-              <p className="text-2xl font-bold">{overdue}</p>
-            </Card>
-          </div>
-        )}
+        {sp.done && <Notice tone="green">Done: {sp.done}. The worker has been told.</Notice>}
+        {sp.gone && <Notice tone="amber">That item was already dealt with.</Notice>}
+        <PageHeader
+          title={done ? "Done today" : "Open items"}
+          subtitle={
+            done
+              ? "Closed in the last 24 hours"
+              : `${tasks.length} waiting · ${(["CREDENTIAL", "INTERVIEW", "VIDEO"] as TaskKind[]).map((k) => `${tasks.filter((t) => t.kind === k).length} ${KIND_LABELS[k].toLowerCase()} (${SLA_HOURS[k]} h target)`).join(" · ")}`
+          }
+          actions={!done && overdue > 0 ? <span className="inline-flex items-center gap-1.5 rounded-full bg-bad-soft px-3 py-1 text-sm font-semibold text-bad"><Icon name="alert" size={15} />{overdue} overdue</span> : undefined}
+        />
         <Card className="p-0">
-          <div className="border-b border-black/5 px-4 py-3">
-            <h1 className="font-semibold">{done ? "Closed in the last 24 hours" : "Open items"}</h1>
-          </div>
-          {rows.length === 0 && <p className="px-4 py-6 text-sm text-zinc-500">{done ? "Nothing closed yet today." : "All clear. Nothing waiting for review."}</p>}
-          <ul className="divide-y divide-black/5">
+          {rows.length === 0 && <EmptyState icon={done ? "inbox" : "checkCircle"} title={done ? "Nothing closed yet today" : "All clear"}>{done ? undefined : "Nothing waiting for review."}</EmptyState>}
+          <ul className="divide-y divide-line">
             {rows.map((t) => {
               const state = slaState(t.dueAt, now);
               return (
                 <li key={t.id}>
-                  <Link href={`/ops/task/${t.id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-zinc-50">
+                  <Link href={`/ops/task/${t.id}`} className="group flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-surface">
                     <div>
                       <p className="font-medium">{t.reason}</p>
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-[13px] text-muted">
                         {t.worker.name} ({t.worker.studentId}) · {KIND_LABELS[t.kind as TaskKind]} · waiting {fmtAge(now.getTime() - t.createdAt.getTime())}
                       </p>
                     </div>
@@ -71,6 +63,7 @@ export default async function OpsQueue({ searchParams }: { searchParams: Promise
                           {state === "overdue" ? `Overdue by ${fmtAge(now.getTime() - t.dueAt.getTime())}` : `Due in ${fmtAge(t.dueAt.getTime() - now.getTime())}`}
                         </Pill>
                       )}
+                      <Icon name="chevronRight" size={16} className="text-faint transition-transform group-hover:translate-x-0.5" />
                     </div>
                   </Link>
                 </li>

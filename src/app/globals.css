@@ -1,13 +1,139 @@
 @import "tailwindcss";
 
-@theme {
-  --color-brand-50: #eef7f5;
-  --color-brand-100: #d5ece7;
-  --color-brand-500: #1f8a78;
-  --color-brand-600: #17705f;
-  --color-brand-700: #115648;
-  --color-ink: #1c2423;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+/*
+ * CareMatch design tokens (direction A, "Refined minimalism").
+ *
+ * Every colour the app uses is a semantic token below. Pages use the Tailwind utilities these
+ * generate (bg-canvas, text-muted, border-line, bg-ok-soft, text-bad ...) and never raw palette
+ * colours, so a new screen picks up the look, and dark mode, automatically.
+ * Docs: DESIGN.md at the repo root.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Neutrals */
+  --cm-canvas: #ffffff;       /* page background */
+  --cm-surface: #f6f6f7;      /* quiet panels, table heads, hover */
+  --cm-raised: #ffffff;       /* cards, inputs, menus */
+  --cm-line: #e7e7ea;         /* hairlines */
+  --cm-line-strong: #d1d1d6;  /* input borders */
+  --cm-ink: #111114;          /* primary text  (18.9:1 on canvas) */
+  --cm-muted: #5c5c66;        /* secondary text (6.6:1 on canvas, 6.1:1 on surface) */
+  --cm-faint: #6e6e78;        /* hints, placeholders (5.1:1 on canvas) */
+
+  /* Brand accent: Eucalyptus */
+  --cm-accent: #0b7a63;       /* primary actions; white text 5.4:1 */
+  --cm-accent-hover: #086652;
+  --cm-accent-soft: #e5f3ef;
+  --cm-accent-ink: #075a48;   /* accent-coloured text on canvas or soft (7.4:1) */
+  --cm-on-accent: #ffffff;
+
+  /* Status */
+  --cm-ok: #0f7348;      --cm-ok-soft: #e6f4ec;
+  --cm-warn: #94500a;    --cm-warn-soft: #fcf1e1;
+  --cm-bad: #b42a27;     --cm-bad-soft: #fbeaea;
+  --cm-info: #2c5bc8;    --cm-info-soft: #e9effb;
+
+  --cm-focus: #2c5bc8;
+  --cm-shadow: 0 1px 2px rgb(17 17 20 / 0.04), 0 8px 24px rgb(17 17 20 / 0.06);
 }
 
-body { background: #f5f7f6; color: var(--color-ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --cm-canvas: #0b0b0d;
+    --cm-surface: #141417;
+    --cm-raised: #18181b;
+    --cm-line: #26262b;
+    --cm-line-strong: #3a3a41;
+    --cm-ink: #ececef;
+    --cm-muted: #a3a3ad;
+    --cm-faint: #8c8c96;
+    --cm-accent: #3cc1a0;
+    --cm-accent-hover: #5bd1b3;
+    --cm-accent-soft: #0e2a23;
+    --cm-accent-ink: #5fd3b5;
+    --cm-on-accent: #03140f;
+    --cm-ok: #4cc38a;   --cm-ok-soft: #0f2a1d;
+    --cm-warn: #f0a648; --cm-warn-soft: #2d1f0c;
+    --cm-bad: #f2726f;  --cm-bad-soft: #2e1212;
+    --cm-info: #7ea2f5; --cm-info-soft: #131d33;
+    --cm-focus: #7ea2f5;
+    --cm-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.4);
+    color-scheme: dark;
+  }
+}
+
+@theme {
+  --color-canvas: var(--cm-canvas);
+  --color-surface: var(--cm-surface);
+  --color-raised: var(--cm-raised);
+  --color-line: var(--cm-line);
+  --color-line-strong: var(--cm-line-strong);
+  --color-ink: var(--cm-ink);
+  --color-muted: var(--cm-muted);
+  --color-faint: var(--cm-faint);
+  --color-accent: var(--cm-accent);
+  --color-accent-hover: var(--cm-accent-hover);
+  --color-accent-soft: var(--cm-accent-soft);
+  --color-accent-ink: var(--cm-accent-ink);
+  --color-on-accent: var(--cm-on-accent);
+  --color-ok: var(--cm-ok);
+  --color-ok-soft: var(--cm-ok-soft);
+  --color-warn: var(--cm-warn);
+  --color-warn-soft: var(--cm-warn-soft);
+  --color-bad: var(--cm-bad);
+  --color-bad-soft: var(--cm-bad-soft);
+  --color-info: var(--cm-info);
+  --color-info-soft: var(--cm-info-soft);
+
+  /* Older names kept as aliases so nothing breaks; prefer accent-* in new code. */
+  --color-brand-50: var(--cm-accent-soft);
+  --color-brand-100: var(--cm-accent-soft);
+  --color-brand-500: var(--cm-accent);
+  --color-brand-600: var(--cm-accent);
+  --color-brand-700: var(--cm-accent-ink);
+
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+
+  /* Type scale: 12 / 13 / 14 / 16 / 20 / 28 */
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1rem;
+
+  /* Radii: controls 8px, cards 10px, sheets 16px */
+  --radius-control: 0.5rem;
+  --radius-card: 0.625rem;
+  --radius-sheet: 1rem;
+
+  --shadow-pop: var(--cm-shadow);
+
+  --animate-sheet-in: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-in: fade-in 160ms ease-out;
+}
+
+@keyframes sheet-in {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@layer base {
+  html { background: var(--cm-canvas); color: var(--cm-ink); -webkit-text-size-adjust: 100%; }
+  body { background: var(--cm-canvas); color: var(--cm-ink); font-feature-settings: "cv11", "ss01"; }
+  ::selection { background: var(--cm-accent-soft); }
+  :focus-visible { outline: 2px solid var(--cm-focus); outline-offset: 2px; border-radius: 4px; }
+  input, select, textarea { color: inherit; }
+  input::placeholder, textarea::placeholder { color: var(--cm-faint); }
+  input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--cm-accent); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.35); backdrop-filter: blur(2px); }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

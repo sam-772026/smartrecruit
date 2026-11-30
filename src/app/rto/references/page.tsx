@@ -4,7 +4,7 @@ import { RATING_LABELS, REHIRE_LABELS, SCALE, linkState, type RatingKey } from "
 import { referenceUrl } from "@/lib/reference-store";
 import { fmtDay } from "@/lib/time";
 import { RtoShell } from "@/components/RtoShell";
-import { Button, Card, Pill, SectionTitle } from "@/components/ui";
+import { Button, Card, Pill, SectionTitle, PageHeader } from "@/components/ui";
 import { rtoIssueLink, rtoRequestReference } from "../actions";
 import { Flash, field } from "../_parts";
 
@@ -27,13 +27,14 @@ export default async function ReferencesPage({ searchParams }: { searchParams: P
 
   return (
     <RtoShell>
+      <PageHeader title="References" subtitle="Send placement supervisors a link to rate a student. Only RTO staff can issue links." />
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="space-y-4 lg:col-span-2">
           {sp.token && (
-            <Card className="border-emerald-200 bg-emerald-50 text-sm">
+            <Card className="border-ok/25 bg-ok-soft text-sm">
               <p className="font-semibold">Copy this link into an email to the supervisor</p>
-              <p className="mt-2 break-all rounded bg-white p-2 font-mono text-xs">{referenceUrl(sp.token)}</p>
-              <p className="mt-2 text-xs text-emerald-900">It works once and expires in 21 days. It isn&apos;t stored, so it won&apos;t be shown again; issue a new one if it&apos;s lost. Automatic emails come with milestone 5.</p>
+              <p className="mt-2 break-all rounded bg-raised p-2 font-mono text-xs">{referenceUrl(sp.token)}</p>
+              <p className="mt-2 text-xs text-ink">It works once and expires in 21 days. It isn&apos;t stored, so it won&apos;t be shown again; issue a new one if it&apos;s lost. Automatic emails come with milestone 5.</p>
             </Card>
           )}
           {sp.error && <Flash tone="red">{sp.error}</Flash>}
@@ -73,17 +74,17 @@ export default async function ReferencesPage({ searchParams }: { searchParams: P
         </div>
 
         <Card className="p-0 lg:col-span-3">
-          <div className="border-b border-black/5 px-4 py-3">
+          <div className="border-b border-line px-4 py-3">
             <h2 className="font-semibold">Placement references</h2>
-            <p className="text-xs text-zinc-500">Students can ask from the app; you check the supervisor&apos;s details and issue the link, so a student can never fill in their own.</p>
+            <p className="text-xs text-muted">Students can ask from the app; you check the supervisor&apos;s details and issue the link, so a student can never fill in their own.</p>
           </div>
-          <ul className="divide-y divide-black/5">
+          <ul className="divide-y divide-line">
             {rows.map(({ r, state }) => (
-              <li key={r.id} className={`px-4 py-3 text-sm ${sp.for === r.id ? "bg-emerald-50" : ""}`}>
+              <li key={r.id} className={`px-4 py-3 text-sm ${sp.for === r.id ? "bg-ok-soft" : ""}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="font-medium">{r.worker.name} <span className="text-zinc-500">· {r.facilityName}</span></p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="font-medium">{r.worker.name} <span className="text-muted">· {r.facilityName}</span></p>
+                    <p className="text-xs text-muted">
                       {r.supervisorName} ({r.supervisorEmail}) · {r.placementHours} h · asked by {r.requestedBy.startsWith("worker") ? "student" : "RTO"} {fmtDay(r.createdAt)}
                     </p>
                   </div>
@@ -98,14 +99,14 @@ export default async function ReferencesPage({ searchParams }: { searchParams: P
                   </div>
                 </div>
                 {r.status === "SUBMITTED" && (
-                  <div className="mt-2 rounded-lg bg-zinc-50 p-2 text-xs">
+                  <div className="mt-2 rounded-control bg-surface p-2 text-xs">
                     <p className="font-semibold">{REHIRE_LABELS[r.wouldRehire!]} · {r.supervisorRole}</p>
                     <p className="mt-1 flex flex-wrap gap-x-3">
                       {(Object.keys(RATING_LABELS) as RatingKey[]).map((k) => (
                         <span key={k}>{RATING_LABELS[k]}: <b>{SCALE[r[k] ?? 0]}</b></span>
                       ))}
                     </p>
-                    {r.comment && <p className="mt-1 text-zinc-600">&ldquo;{r.comment}&rdquo;</p>}
+                    {r.comment && <p className="mt-1 text-muted">&ldquo;{r.comment}&rdquo;</p>}
                   </div>
                 )}
               </li>

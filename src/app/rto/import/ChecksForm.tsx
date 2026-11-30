@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { Button, Card, Pill } from "@/components/ui";
+import { Button, Card, Pill, fieldClass } from "@/components/ui";
 import { SAMPLE_CHECKS_CSV } from "@/lib/integrations/sample-import";
 import { checksAction, type ChecksState } from "./actions";
 
@@ -12,7 +12,7 @@ const ACTION = {
   expired: ["amber", "Expired, skipped"],
   "no-student": ["red", "Student not found"],
 } as const;
-const field = "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm";
+const field = fieldClass;
 
 export function ChecksForm() {
   const [state, action, pending] = useActionState<ChecksState, FormData>(checksAction, { step: "idle" });
@@ -20,13 +20,13 @@ export function ChecksForm() {
 
   if (state.step === "done") {
     return (
-      <Card className="border-emerald-200 bg-emerald-50 text-sm">
+      <Card className="border-ok/25 bg-ok-soft text-sm">
         <p className="font-semibold">Checks imported</p>
         <p className="mt-1">
           {state.verified} added as verified RTO records, {state.toOps} sent to the review queue to confirm on the official register
           {state.units ? `, ${state.units} manual handling ${state.units === 1 ? "unit" : "units"} added` : ""}. {state.skipped} skipped.
         </p>
-        <a href="/rto/import?source=checks" className="mt-3 inline-block font-medium text-brand-700 underline">Import another file</a>
+        <a href="/rto/import?source=checks" className="mt-3 inline-block font-medium text-accent-ink underline">Import another file</a>
       </Card>
     );
   }
@@ -36,14 +36,14 @@ export function ChecksForm() {
     return (
       <div className="space-y-4">
         <Card>
-          <p className="text-sm text-zinc-600">Read {state.rows.length} checks. <strong>{changes}</strong> will be added. Nothing has been saved yet.</p>
+          <p className="text-sm text-muted">Read {state.rows.length} checks. <strong>{changes}</strong> will be added. Nothing has been saved yet.</p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-zinc-500"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Check</th><th className="pr-3">Reference</th><th className="pr-3">Expiry</th><th>What happens</th></tr></thead>
+              <thead className="text-xs text-muted"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Check</th><th className="pr-3">Reference</th><th className="pr-3">Expiry</th><th>What happens</th></tr></thead>
               <tbody>
                 {state.rows.map((r) => (
-                  <tr key={r.line} className="border-t border-zinc-100 align-top">
-                    <td className="py-2 pr-3"><div className="font-medium">{r.name || "Unknown"}</div><div className="text-xs text-zinc-500">{r.studentId}</div></td>
+                  <tr key={r.line} className="border-t border-line align-top">
+                    <td className="py-2 pr-3"><div className="font-medium">{r.name || "Unknown"}</div><div className="text-xs text-muted">{r.studentId}</div></td>
                     <td className="pr-3 pt-2">{r.check}</td>
                     <td className="pr-3 pt-2 font-mono text-xs">{r.number ?? ""}</td>
                     <td className="pr-3 pt-2 text-xs">{r.expiresAt ?? "None"}</td>
@@ -55,7 +55,7 @@ export function ChecksForm() {
           </div>
         </Card>
         {(state.errors.length > 0 || state.untracked.length > 0) && (
-          <Card className="border-amber-200 bg-amber-50 text-sm">
+          <Card className="border-warn/25 bg-warn-soft text-sm">
             <p className="font-semibold">Not imported</p>
             <ul className="mt-1 list-disc pl-5">
               {state.untracked.map((u) => <li key={u.name}>{u.name}: {u.rows} {u.rows === 1 ? "row" : "rows"}. CareMatch doesn&apos;t track this yet.</li>)}
@@ -67,7 +67,7 @@ export function ChecksForm() {
           <input type="hidden" name="text" value={state.text} />
           <input type="hidden" name="intent" value="apply" />
           <Button disabled={pending || changes === 0}>{pending ? "Adding…" : `Add ${changes} ${changes === 1 ? "check" : "checks"}`}</Button>
-          <a href="/rto/import?source=checks" className="rounded-lg px-4 py-2 text-sm text-zinc-600 hover:bg-zinc-100">Start again</a>
+          <a href="/rto/import?source=checks" className="rounded-control px-4 py-2 text-sm text-muted hover:bg-surface">Start again</a>
         </form>
       </div>
     );
@@ -76,7 +76,7 @@ export function ChecksForm() {
   return (
     <Card>
       <form action={action} className="space-y-3 text-sm">
-        {state.error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-900">{state.error}</p>}
+        {state.error && <p className="rounded-control border border-bad/25 bg-bad-soft px-3 py-2 text-ink">{state.error}</p>}
         <label className="block">
           <span className="font-medium">CSV export from your in-house records system</span>
           <input type="file" name="file" accept=".csv,text/csv" className={field} />

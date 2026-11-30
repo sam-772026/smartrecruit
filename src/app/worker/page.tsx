@@ -18,20 +18,21 @@ import { CULTURE_TAGS, SKILL_LABELS, scoreWorker } from "@/lib/matching";
 import { RENEWABLE } from "@/lib/alerts";
 import { WORKER_ADDABLE } from "@/lib/integrations/checks";
 import { daysUntil, fmtDay, fmtShift } from "@/lib/time";
-import { Button, Card, Pill, Progress, SectionTitle } from "@/components/ui";
+import { Button, Card, ConfirmSubmit, LinkButton, Notice, Pill, Progress, SectionTitle, buttonClass } from "@/components/ui";
+import { Icon, type IconName } from "@/components/icons";
 import { acceptShift, declineShift, signOut } from "../actions";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-type Tab = "home" | "shifts" | "wallet";
+type Tab = "home" | "shifts" | "wallet" | "me";
 
 const SCREEN_LINKS: Record<string, string> = { INTERVIEW: "/worker/interview", VIDEO: "/worker/video" };
 
 export default async function WorkerApp({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await requireSession("worker");
   const sp = await searchParams;
-  const tab: Tab = sp.tab === "shifts" || sp.tab === "wallet" ? sp.tab : "home";
+  const tab: Tab = sp.tab === "shifts" || sp.tab === "wallet" || sp.tab === "me" ? sp.tab : "home";
   const worker = await loadWorker(session.id);
   if (!worker) redirect("/");
   const now = new Date();
@@ -72,138 +73,188 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
   }
   const onBreak = inBreak(mw, now);
 
+  // Wallet rows: the same rules as before, worked out once so they can be sorted by urgency.
+  const walletRows = (Object.keys(CREDENTIAL_LABELS) as (keyof typeof CREDENTIAL_LABELS)[])
+    .filter((t) => worker.credentials.some((c) => c.type === t) || ["NDIS_SCREENING", "POLICE_CHECK", "FIRST_AID", "CPR", "CODE_OF_CONDUCT"].includes(t) || (t === "VISA_WORK_RIGHTS" && worker.visaType !== "CITIZEN" && worker.visaType !== "PERMANENT_RESIDENT"))
+    .map((t) => {
+      // Newest first, so a renewed credential replaces the old one here.
+      const c = worker.credentials.filter((x) => x.type === t).sort((x, y) => (y.expiresAt?.getTime() ?? 8.64e15) - (x.expiresAt?.getTime() ?? 8.64e15))[0];
+      const days = c?.expiresAt ? daysUntil(c.expiresAt, now) : null;
+      const tone = !c ? "grey" : c.status === "PENDING" ? "blue" : c.status === "REJECTED" ? "red" : days !== null && days < 0 ? "red" : days !== null && days <= 60 ? "amber" : "green";
+      const label = !c ? "Missing" : c.status === "PENDING" ? "Checking" : c.status === "REJECTED" ? "Rejected" : days !== null && days < 0 ? "Expired" : days !== null && days <= 60 ? `${days} days left` : "Verified";
+      return { t, c, tone, label } as const;
+    });
+  const urgency = { red: 0, grey: 1, amber: 2, blue: 3, green: 4 } as const;
+  const needsAction = walletRows.filter((r) => r.tone !== "green").sort((a, b) => urgency[a.tone] - urgency[b.tone]);
+  const verified = walletRows.filter((r) => r.tone === "green");
+  const firstName = worker.name.split(" ")[0];
+  const todayLabel = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "Australia/Sydney" }).format(now);
+  const best = eligible[0];
+  const title = { home: firstName ? `Hi ${firstName}` : "Today", shifts: "Shifts", wallet: "Wallet", me: "Me" }[tab];
+
   return (
-    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-[#f5f7f6]">
-      <header className="sticky top-0 z-10 flex items-center justify-between bg-brand-700 px-4 py-3 text-white">
-        <div>
-          <p className="text-xs opacity-80">CareMatch</p>
-          <p className="font-semibold">Hi {worker.name.split(" ")[0]}</p>
-        </div>
-        <div className="flex items-center gap-4">
-          <Link href="/worker/alerts" className="relative text-sm" aria-label={`Alerts, ${unread} unread`}>
-            🔔
-            {unread > 0 && <span className="absolute -right-2 -top-1 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-ink">{unread}</span>}
+    <div className="mx-auto flex min-h-screen max-w-md flex-col bg-canvas">
+      <header className="sticky top-0 z-10 bg-canvas/90 px-4 backdrop-blur pt-safe">
+        <div className="flex items-end justify-between gap-3 pb-3 pt-3">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-muted">{todayLabel}</p>
+            <h1 className="truncate text-[28px] font-bold leading-tight tracking-tight">{title}</h1>
+          </div>
+          <Link href="/worker/alerts" className="relative grid size-10 place-items-center rounded-full bg-surface text-ink" aria-label={unread ? `Alerts, ${unread} unread` : "Alerts"}>
+            <Icon name="bell" size={20} />
+            {unread > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 grid min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold leading-4 text-on-accent">{unread}</span>}
           </Link>
-          <form action={signOut}>
-            <button className="text-xs opacity-80 hover:opacity-100">Switch user</button>
-          </form>
         </div>
       </header>
 
-      <main className="flex-1 space-y-4 p-4 pb-24">
-        {sp.booked && <Banner tone="green">Shift booked. The facility has been told and it&apos;s in your upcoming shifts.</Banner>}
-        {sp.blocked && <Banner tone="red">Couldn&apos;t book: {sp.blocked}</Banner>}
-        {sp.taken && <Banner tone="amber">Sorry, someone else has just taken that shift.</Banner>}
+      <main className="flex-1 space-y-5 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-1">
+        {sp.booked && <Notice tone="green">Shift booked. The facility has been told and it&apos;s in your upcoming shifts.</Notice>}
+        {sp.blocked && <Notice tone="red">Couldn&apos;t book: {sp.blocked}</Notice>}
+        {sp.taken && <Notice tone="amber">Sorry, someone else has just taken that shift.</Notice>}
 
         {tab === "home" && (
           <>
+            {offers.length > 0 && (
+              <section aria-labelledby="offers-h" className="space-y-3">
+                <h2 id="offers-h" className="flex items-center gap-1.5 text-[13px] font-semibold text-accent-ink"><Icon name="star" size={15} />{offers.length === 1 ? "A facility has offered you a shift" : `${offers.length} shift offers for you`}</h2>
+                {offers.map((o) => (
+                  <ShiftCard key={o.id} shift={o.shift} reasons={o.reasons} highlight>
+                    <form action={acceptShift}>
+                      <input type="hidden" name="shiftId" value={o.shiftId} />
+                      <ConfirmSubmit label="Accept" size="lg" className="w-full" title="Accept this shift?" confirmLabel="Accept shift" body={<ConfirmBody shift={o.shift} />} />
+                    </form>
+                    <form action={declineShift}>
+                      <input type="hidden" name="shiftId" value={o.shiftId} />
+                      <Button variant="secondary" size="lg" className="w-full">Decline</Button>
+                    </form>
+                  </ShiftCard>
+                ))}
+              </section>
+            )}
+
             {!allReady && (
-              <Card>
-                <SectionTitle>Ready to work</SectionTitle>
-                <p className="mb-2 text-sm text-zinc-600">
-                  {readyDone} of {ready.length} done. Finish these to start taking shifts.
-                </p>
-                <Progress value={readyDone} max={ready.length} />
-                <ul className="mt-3 space-y-2">
-                  {ready.map((r) => (
-                    <li key={r.key} className="flex gap-2 text-sm">
-                      <span className={r.done ? "text-emerald-600" : "text-zinc-400"}>{r.done ? "✓" : "○"}</span>
-                      <div>
-                        {!r.done && SCREEN_LINKS[r.key] ? (
-                          <Link href={SCREEN_LINKS[r.key]} className="font-medium text-brand-700 underline">
-                            {r.label} →
-                          </Link>
-                        ) : (
-                          <p className={r.done ? "text-zinc-500" : "font-medium"}>{r.label}</p>
-                        )}
-                        {!r.done && <p className="text-xs text-zinc-500">{r.detail}</p>}
+              <Card className="p-0">
+                <div className="flex items-center gap-4 p-4">
+                  <Ring done={readyDone} total={ready.length} />
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-accent-ink">Ready to work</p>
+                    <h2 className="text-[17px] font-semibold leading-snug">
+                      {ready.length - readyDone === 1 ? "One step until you can take shifts" : `${ready.length - readyDone} steps until you can take shifts`}
+                    </h2>
+                  </div>
+                </div>
+                <ul className="border-t border-line">
+                  {ready.filter((r) => !r.done).map((r) => (
+                    <li key={r.key} className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink"><Icon name={READY_ICON[r.key] ?? "shield"} /></span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[15px] font-medium">{r.label}</p>
+                        <p className="text-[13px] text-muted">{r.detail}</p>
                       </div>
+                      {SCREEN_LINKS[r.key] ? (
+                        <LinkButton href={SCREEN_LINKS[r.key]} size="sm">{r.key === "VIDEO" ? "Record" : "Start"}</LinkButton>
+                      ) : worker.credentials.some((c) => c.type === r.key && c.status === "PENDING") ? (
+                        <Pill tone="blue">Checking</Pill>
+                      ) : WORKER_ADDABLE.includes(r.key as never) ? (
+                        <LinkButton href={`/worker/checks?type=${r.key}`} size="sm" variant="secondary">Add</LinkButton>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
+                {readyDone > 0 && (
+                  <details className="group border-t border-line">
+                    <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[13px] font-medium text-muted">
+                      {readyDone} done
+                      <Icon name="chevronRight" size={16} className="transition-transform group-open:rotate-90" />
+                    </summary>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-4 pb-4">
+                      {ready.filter((r) => r.done).map((r) => <Pill key={r.key} tone="green">{r.label}</Pill>)}
+                    </div>
+                  </details>
+                )}
               </Card>
             )}
 
+            {allReady && offers.length === 0 && best && (
+              <section aria-labelledby="best-h" className="space-y-3">
+                <h2 id="best-h" className="flex items-center gap-1.5 text-[13px] font-semibold text-accent-ink"><Icon name="star" size={15} />Best match for you</h2>
+                <ShiftCard shift={best.shift} reasons={best.match!.reasons} score={best.match!.score} highlight>
+                  <form action={acceptShift}>
+                    <input type="hidden" name="shiftId" value={best.shift.id} />
+                    <ConfirmSubmit label="Accept" size="lg" className="w-full" title="Accept this shift?" confirmLabel="Accept shift" body={<ConfirmBody shift={best.shift} />} />
+                  </form>
+                  <form action={declineShift}>
+                    <input type="hidden" name="shiftId" value={best.shift.id} />
+                    <Button variant="secondary" size="lg" className="w-full">Pass</Button>
+                  </form>
+                </ShiftCard>
+              </section>
+            )}
+
             {expiring.length > 0 && (
-              <Card className="border-amber-200 bg-amber-50">
+              <section>
                 <SectionTitle>Expiring soon</SectionTitle>
-                {expiring.map((c) => {
-                  const booked = refresherFor(c.type);
-                  return (
-                    <div key={c.type} className="flex items-center justify-between gap-2 py-1 text-sm">
-                      <span>
-                        <b>{CREDENTIAL_LABELS[c.type]}</b> expires in {daysUntil(c.expiresAt!, now)} days
-                        {booked && <span className="block text-xs text-emerald-800">Refresher booked {fmtDay(booked.session.startsAt)}</span>}
-                      </span>
-                      {RENEWABLE[c.type] ? (
-                        <Link href={`/worker/refresher?type=${c.type}`} className="whitespace-nowrap rounded-lg bg-brand-600 px-2 py-1 text-xs font-semibold text-white">
-                          {booked ? "View booking" : "Book refresher"}
-                        </Link>
-                      ) : (
-                        <Link href="/worker?tab=wallet" className="whitespace-nowrap text-xs font-semibold text-brand-700">Renew →</Link>
-                      )}
-                    </div>
-                  );
-                })}
-              </Card>
+                <Card className="divide-y divide-line p-0">
+                  {expiring.map((c) => {
+                    const booked = refresherFor(c.type);
+                    const days = daysUntil(c.expiresAt!, now);
+                    return (
+                      <div key={c.type} className="flex items-center gap-3 px-4 py-3">
+                        <span className={`grid size-9 shrink-0 place-items-center rounded-full ${days <= 14 ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn"}`}><Icon name="clock" /></span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[15px] font-medium">{CREDENTIAL_LABELS[c.type]}</p>
+                          <p className="text-[13px] text-muted">{booked ? `Refresher booked ${fmtDay(booked.session.startsAt)}` : `Expires in ${days} days`}</p>
+                        </div>
+                        {RENEWABLE[c.type] ? (
+                          <LinkButton href={`/worker/refresher?type=${c.type}`} size="sm" variant={booked ? "secondary" : "primary"}>{booked ? "View" : "Book"}</LinkButton>
+                        ) : (
+                          <LinkButton href="/worker?tab=wallet" size="sm" variant="secondary">Renew</LinkButton>
+                        )}
+                      </div>
+                    );
+                  })}
+                </Card>
+              </section>
             )}
 
             {visa && (
               <Card>
-                <SectionTitle>Student visa hours</SectionTitle>
+                <div className="mb-2 flex items-baseline justify-between gap-3">
+                  <h2 className="text-[15px] font-semibold">Student visa hours</h2>
+                  {!onBreak && <p className="tabular text-sm"><b className="text-base">{Math.round(visa.used)}</b> <span className="text-muted">of {STUDENT_VISA_FORTNIGHT_CAP_HOURS}</span></p>}
+                </div>
                 {onBreak ? (
-                  <p className="text-sm text-zinc-600">You&apos;re in a scheduled course break, so the 48 hour limit doesn&apos;t apply right now.</p>
+                  <p className="text-sm text-muted">You&apos;re in a scheduled course break, so the 48 hour limit doesn&apos;t apply right now.</p>
                 ) : (
                   <>
-                    <p className="mb-2 text-sm">
-                      <b>{Math.round(visa.used)}</b> of {STUDENT_VISA_FORTNIGHT_CAP_HOURS} hours booked in the fortnight from {fmtDay(visa.from)}
+                    <Progress value={visa.used} max={STUDENT_VISA_FORTNIGHT_CAP_HOURS} tone={visa.used >= 40 ? "amber" : "brand"} label="Student visa hours booked this fortnight" />
+                    <p className="mt-2 text-[13px] text-muted">
+                      {Math.max(0, Math.round(STUDENT_VISA_FORTNIGHT_CAP_HOURS - visa.used))} h left in the fortnight from {fmtDay(visa.from)}. We won&apos;t let you book a shift that takes you over.
                     </p>
-                    <Progress value={visa.used} max={STUDENT_VISA_FORTNIGHT_CAP_HOURS} tone={visa.used >= 40 ? "amber" : "brand"} />
-                    <p className="mt-2 text-xs text-zinc-500">We won&apos;t let you book a shift that takes you over the limit.</p>
                   </>
                 )}
               </Card>
             )}
 
-            {offers.length > 0 && (
-              <section>
-                <SectionTitle>Shift offers for you</SectionTitle>
-                <div className="space-y-3">
-                  {offers.map((o) => (
-                    <ShiftCard key={o.id} shift={o.shift} reasons={o.reasons} highlight>
-                      <form action={acceptShift} className="flex-1">
-                        <input type="hidden" name="shiftId" value={o.shiftId} />
-                        <Button className="w-full">Accept</Button>
-                      </form>
-                      <form action={declineShift} className="flex-1">
-                        <input type="hidden" name="shiftId" value={o.shiftId} />
-                        <Button variant="secondary" className="w-full">Decline</Button>
-                      </form>
-                    </ShiftCard>
-                  ))}
-                </div>
-              </section>
-            )}
-
             <section>
-              <SectionTitle>Upcoming shifts</SectionTitle>
+              <SectionTitle action={allReady && eligible.length > 0 ? <Link href="/worker?tab=shifts" className="text-[13px] font-medium text-accent-ink">Find shifts</Link> : undefined}>Upcoming shifts</SectionTitle>
               {upcoming.length === 0 ? (
-                <Card>
-                  <p className="text-sm text-zinc-600">Nothing booked yet.</p>
-                  {allReady && (
-                    <Link href="/worker?tab=shifts" className="mt-2 inline-block text-sm font-semibold text-brand-700">
-                      Find shifts →
-                    </Link>
-                  )}
+                <Card className="text-center">
+                  <p className="text-sm text-muted">Nothing booked yet.</p>
                 </Card>
               ) : (
-                <div className="space-y-3">
+                <Card className="divide-y divide-line p-0">
                   {upcoming.map((b) => (
-                    <ShiftCard key={b.id} shift={b.shift}>
+                    <div key={b.id} className="flex items-center gap-3 px-4 py-3">
+                      <DateTile d={b.shift.startsAt} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] font-medium">{b.shift.facility.name}</p>
+                        <p className="text-[13px] text-muted">{fmtShift(b.shift.startsAt, b.shift.endsAt)}</p>
+                      </div>
                       <Pill tone="green">Booked</Pill>
-                    </ShiftCard>
+                    </div>
                   ))}
-                </div>
+                </Card>
               )}
             </section>
           </>
@@ -211,152 +262,222 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
 
         {tab === "shifts" && (
           <>
-            <SectionTitle>Shifts for you</SectionTitle>
-            {eligible.length === 0 && <Card><p className="text-sm text-zinc-600">No shifts you can take right now.</p></Card>}
+            {eligible.length === 0 && (
+              <Card className="text-center"><p className="py-4 text-sm text-muted">{allReady ? "No shifts you can take right now. We'll let you know when one comes up." : "Finish your Ready to work steps to see shifts here."}</p></Card>
+            )}
             <div className="space-y-3">
               {eligible.map(({ shift, match }) => (
                 <ShiftCard key={shift.id} shift={shift} reasons={match!.reasons} score={match!.score}>
-                  <form action={acceptShift} className="flex-1">
+                  <form action={acceptShift}>
                     <input type="hidden" name="shiftId" value={shift.id} />
-                    <Button className="w-full">Accept</Button>
+                    <ConfirmSubmit label="Accept" size="lg" className="w-full" title="Accept this shift?" confirmLabel="Accept shift" body={<ConfirmBody shift={shift} />} />
                   </form>
-                  <form action={declineShift} className="flex-1">
+                  <form action={declineShift}>
                     <input type="hidden" name="shiftId" value={shift.id} />
-                    <Button variant="secondary" className="w-full">Pass</Button>
+                    <Button variant="secondary" size="lg" className="w-full">Pass</Button>
                   </form>
                 </ShiftCard>
               ))}
             </div>
             {hidden.length > 0 && (
-              <Card>
-                <SectionTitle>{hidden.length} shifts you can&apos;t take yet</SectionTitle>
-                <ul className="space-y-2 text-sm">
+              <details className="group rounded-card border border-line bg-raised">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium">
+                  {hidden.length} {hidden.length === 1 ? "shift" : "shifts"} you can&apos;t take yet
+                  <Icon name="chevronRight" size={16} className="text-muted transition-transform group-open:rotate-90" />
+                </summary>
+                <ul className="divide-y divide-line border-t border-line">
                   {hidden.map(({ shift, blockers }) => (
-                    <li key={shift.id}>
-                      <p className="font-medium">
-                        {shift.facility.name} · {fmtShift(shift.startsAt, shift.endsAt)}
-                      </p>
-                      <p className="text-xs text-rose-700">{blockers.map((b) => b.message).join("; ")}</p>
+                    <li key={shift.id} className="px-4 py-3">
+                      <p className="text-sm font-medium">{shift.facility.name}</p>
+                      <p className="text-[13px] text-muted">{fmtShift(shift.startsAt, shift.endsAt)}</p>
+                      <p className="mt-1 flex items-start gap-1.5 text-[13px] text-warn"><Icon name="info" size={15} className="mt-px" />{blockers.map((b) => b.message).join("; ")}</p>
                     </li>
                   ))}
                 </ul>
-              </Card>
+              </details>
             )}
           </>
         )}
 
         {tab === "wallet" && (
           <>
-            <SectionTitle>Credential wallet</SectionTitle>
-            <div className="space-y-2">
-              {(Object.keys(CREDENTIAL_LABELS) as (keyof typeof CREDENTIAL_LABELS)[])
-                .filter((t) => worker.credentials.some((c) => c.type === t) || ["NDIS_SCREENING", "POLICE_CHECK", "FIRST_AID", "CPR", "CODE_OF_CONDUCT"].includes(t) || (t === "VISA_WORK_RIGHTS" && worker.visaType !== "CITIZEN" && worker.visaType !== "PERMANENT_RESIDENT"))
-                .map((t) => {
-                  // Newest first, so a renewed credential replaces the old one here.
-                  const c = worker.credentials.filter((x) => x.type === t).sort((x, y) => (y.expiresAt?.getTime() ?? 8.64e15) - (x.expiresAt?.getTime() ?? 8.64e15))[0];
-                  const days = c?.expiresAt ? daysUntil(c.expiresAt, now) : null;
-                  const tone = !c ? "grey" : c.status === "PENDING" ? "blue" : c.status === "REJECTED" ? "red" : days !== null && days < 0 ? "red" : days !== null && days <= 60 ? "amber" : "green";
-                  const label = !c ? "Missing" : c.status === "PENDING" ? "Checking" : c.status === "REJECTED" ? "Rejected" : days !== null && days < 0 ? "Expired" : days !== null && days <= 60 ? `${days} days left` : "Verified";
-                  return (
-                    <Card key={t} className="flex items-center justify-between gap-3 p-3">
-                      <div>
-                        <p className="text-sm font-medium">{CREDENTIAL_LABELS[t]}</p>
-                        <p className="text-xs text-zinc-500">
-                          {c?.number ? `${c.number} · ` : ""}
-                          {c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : !c ? "Not added yet" : c.status === "VERIFIED" ? "No expiry" : c.status === "PENDING" ? "Sent for checking" : "Not accepted"}
-                          {c?.verifiedBy ? ` · ${c.verifiedBy}` : ""}
-                        </p>
-                        {c?.status === "REJECTED" && c.reviewNote && <p className="text-xs text-amber-800">{c.reviewNote}</p>}
-                        {WORKER_ADDABLE.includes(t) && (!c || c.status === "REJECTED" || tone === "amber" || tone === "red") && (
-                          <Link href={`/worker/checks?type=${t}`} className="mr-3 text-xs font-semibold text-brand-700">{c ? "Add the new one →" : "Add it →"}</Link>
-                        )}
-                        {RENEWABLE[t] && (tone === "amber" || tone === "red" || !c) && (
-                          <Link href={`/worker/refresher?type=${t}`} className="text-xs font-semibold text-brand-700">
-                            {refresherFor(t) ? `Refresher booked ${fmtDay(refresherFor(t)!.session.startsAt)}` : "Book a course with the RTO →"}
-                          </Link>
-                        )}
+            {needsAction.length > 0 && (
+              <section>
+                <SectionTitle>Needs your attention</SectionTitle>
+                <Card className="divide-y divide-line p-0">
+                  {needsAction.map((r) => <CredentialRow key={r.t} r={r} refresher={refresherFor(r.t)} />)}
+                </Card>
+              </section>
+            )}
+            <section>
+              <SectionTitle>{needsAction.length ? "Verified" : "All verified"}</SectionTitle>
+              <Card className="divide-y divide-line p-0">
+                {verified.length === 0 ? <p className="px-4 py-3 text-sm text-muted">Nothing verified yet.</p> : verified.map((r) => <CredentialRow key={r.t} r={r} refresher={refresherFor(r.t)} />)}
+              </Card>
+            </section>
+
+            <section>
+              <SectionTitle>Trainer-verified skills</SectionTitle>
+              <Card className="divide-y divide-line p-0">
+                {worker.badges.length === 0 ? (
+                  <p className="px-4 py-3 text-sm text-muted">Your trainers add badges as they sign off practical skills.</p>
+                ) : (
+                  worker.badges.map((b) => (
+                    <div key={b.id} className="flex gap-3 px-4 py-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink"><Icon name="award" /></span>
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-medium">{b.label}</p>
+                        <p className="text-[13px] text-muted">{b.trainerName} · {fmtDay(b.verifiedAt)}</p>
+                        {b.evidence && <p className="mt-0.5 text-[13px] text-muted">{b.evidence}</p>}
                       </div>
-                      <Pill tone={tone}>{label}</Pill>
-                    </Card>
-                  );
-                })}
-            </div>
+                    </div>
+                  ))
+                )}
+              </Card>
+            </section>
+          </>
+        )}
 
-            <SectionTitle>Trainer-verified skills</SectionTitle>
-            <Card>
-              {worker.badges.length === 0 ? (
-                <p className="text-sm text-zinc-600">Your trainers add badges as they sign off practical skills.</p>
-              ) : (
-                <ul className="space-y-2 text-sm">
-                  {worker.badges.map((b) => (
-                    <li key={b.id}>
-                      🏅 <b>{b.label}</b> <span className="text-zinc-500">· {b.trainerName}, {fmtDay(b.verifiedAt)}</span>
-                      {b.evidence && <span className="block text-xs text-zinc-500">{b.evidence}</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-
-            <SectionTitle>Screening</SectionTitle>
-            <Card className="space-y-2 text-sm">
-              <Link href="/worker/interview" className="flex justify-between">
-                <span>AI screening interview</span>
-                <Pill tone={worker.interviewDone ? "green" : "grey"}>{worker.interviewDone ? "Done" : "To do"}</Pill>
-              </Link>
-              <Link href="/worker/video" className="flex justify-between">
-                <span>Video intro</span>
-                <Pill tone={worker.videoIntroDone ? "green" : "grey"}>{worker.videoIntroDone ? "Recorded" : "To do"}</Pill>
-              </Link>
-              <Link href="/worker/reference" className="flex justify-between">
-                <span>Placement reference</span>
-                <Pill tone={refs.some((r) => r.status === "SUBMITTED") ? "green" : refs.length ? "blue" : "grey"}>
-                  {refs.some((r) => r.status === "SUBMITTED") ? "Received" : refs.length ? "Requested" : "Ask your supervisor"}
-                </Pill>
-              </Link>
-            </Card>
-
-            <SectionTitle>Qualifications</SectionTitle>
-            <Card className="text-sm">
-              <p>{worker.cohort?.course}</p>
-              <p className="text-xs text-zinc-500">
-                {worker.unitsCompleted.length} units completed · {worker.placementHours} placement hours · imported from student record
-              </p>
-            </Card>
-            <Link href="/worker/profile" className="block">
-              <Card className="text-sm">
-                <p className="flex justify-between font-medium">
-                  <span>Languages and cultural knowledge</span>
-                  <span className="text-brand-700">Edit →</span>
-                </p>
-                <p className="text-xs text-zinc-500">
-                  {worker.languages.length ? worker.languages.join(", ") : "Not added"}
-                  {worker.culturalKnowledge.length > 0 && ` · ${worker.culturalKnowledge.map((k) => CULTURE_TAGS[k] ?? k).join(", ")}`}
+        {tab === "me" && (
+          <>
+            <section>
+              <SectionTitle>Screening</SectionTitle>
+              <Card className="divide-y divide-line p-0">
+                <MeLink href="/worker/interview" icon="message" label="AI screening interview" status={<Pill tone={worker.interviewDone ? "green" : "grey"}>{worker.interviewDone ? "Done" : "To do"}</Pill>} />
+                <MeLink href="/worker/video" icon="video" label="Video intro" status={<Pill tone={worker.videoIntroDone ? "green" : "grey"}>{worker.videoIntroDone ? "Recorded" : "To do"}</Pill>} />
+                <MeLink
+                  href="/worker/reference"
+                  icon="file"
+                  label="Placement reference"
+                  status={
+                    <Pill tone={refs.some((r) => r.status === "SUBMITTED") ? "green" : refs.length ? "blue" : "grey"}>
+                      {refs.some((r) => r.status === "SUBMITTED") ? "Received" : refs.length ? "Requested" : "Ask your supervisor"}
+                    </Pill>
+                  }
+                />
+              </Card>
+            </section>
+            <section>
+              <SectionTitle>Qualifications</SectionTitle>
+              <Card>
+                <p className="text-[15px] font-medium">{worker.cohort?.course}</p>
+                <p className="mt-0.5 text-[13px] text-muted">
+                  {worker.unitsCompleted.length} units completed · {worker.placementHours} placement hours · from your student record
                 </p>
               </Card>
-            </Link>
+            </section>
+            <section>
+              <SectionTitle>About you</SectionTitle>
+              <Card className="divide-y divide-line p-0">
+                <MeLink
+                  href="/worker/profile"
+                  icon="globe"
+                  label="Languages and cultural knowledge"
+                  detail={`${worker.languages.length ? worker.languages.join(", ") : "Not added"}${worker.culturalKnowledge.length > 0 ? ` · ${worker.culturalKnowledge.map((k) => CULTURE_TAGS[k] ?? k).join(", ")}` : ""}`}
+                />
+                <MeLink href="/worker/alerts" icon="bell" label="Alerts" detail={unread ? `${unread} unread` : "All read"} />
+              </Card>
+            </section>
+            <form action={signOut}>
+              <Button variant="secondary" size="lg" className="w-full">Switch user</Button>
+            </form>
           </>
         )}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-md border-t border-black/10 bg-white">
-        {([
-          ["home", "Home"],
-          ["shifts", `Shifts${eligible.length ? ` (${eligible.length})` : ""}`],
-          ["wallet", "Wallet"],
-        ] as const).map(([k, label]) => (
-          <Link key={k} href={`/worker?tab=${k}`} className={`flex-1 py-3 text-center text-sm font-medium ${tab === k ? "text-brand-700" : "text-zinc-500"}`}>
-            {label}
-          </Link>
-        ))}
+      <nav aria-label="Worker app" className="fixed inset-x-0 bottom-0 z-10 mx-auto max-w-md border-t border-line bg-canvas/90 backdrop-blur pb-safe">
+        <div className="grid grid-cols-4">
+          {([
+            ["home", "Today", "home"],
+            ["shifts", "Shifts", "calendar"],
+            ["wallet", "Wallet", "wallet"],
+            ["me", "Me", "user"],
+          ] as const).map(([k, label, icon]) => {
+            const badge = k === "shifts" ? eligible.length : k === "wallet" ? needsAction.filter((r) => r.tone === "red" || r.tone === "amber").length : 0;
+            return (
+              <Link key={k} href={`/worker?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${tab === k ? "text-accent-ink" : "text-muted"}`}>
+                <Icon name={icon} size={24} />
+                {label}
+                {badge > 0 && <span className="absolute left-1/2 top-1.5 ml-2 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 text-on-accent">{badge}<span className="sr-only"> {k === "shifts" ? "shifts" : "to check"}</span></span>}
+              </Link>
+            );
+          })}
+        </div>
       </nav>
     </div>
   );
 }
 
-function Banner({ tone, children }: { tone: "green" | "red" | "amber"; children: React.ReactNode }) {
-  const c = { green: "bg-emerald-50 text-emerald-900 border-emerald-200", red: "bg-rose-50 text-rose-900 border-rose-200", amber: "bg-amber-50 text-amber-900 border-amber-200" }[tone];
-  return <div className={`rounded-lg border px-3 py-2 text-sm ${c}`}>{children}</div>;
+const READY_ICON: Record<string, IconName> = { INTERVIEW: "message", VIDEO: "video", PLACEMENT: "clock" };
+
+function Ring({ done, total }: { done: number; total: number }) {
+  const r = 24;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 60 60" className="size-[60px] shrink-0" role="img" aria-label={`${done} of ${total} done`}>
+      <circle cx="30" cy="30" r={r} fill="none" stroke="var(--cm-surface)" strokeWidth="6" />
+      <circle cx="30" cy="30" r={r} fill="none" stroke="var(--cm-accent)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(c * done) / total} ${c}`} transform="rotate(-90 30 30)" />
+      <text x="30" y="35" textAnchor="middle" fontSize="14" fontWeight="700" fill="var(--cm-ink)">{done}/{total}</text>
+    </svg>
+  );
+}
+
+function DateTile({ d }: { d: Date }) {
+  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-AU", { ...o, timeZone: "Australia/Sydney" }).format(d);
+  return (
+    <span className="grid w-11 shrink-0 rounded-control bg-surface py-1 text-center leading-tight" aria-hidden="true">
+      <span className="text-[11px] font-semibold text-bad">{f({ weekday: "short" })}</span>
+      <span className="tabular text-[17px] font-semibold">{f({ day: "numeric" })}</span>
+    </span>
+  );
+}
+
+function MeLink({ href, icon, label, detail, status }: { href: string; icon: IconName; label: string; detail?: string; status?: React.ReactNode }) {
+  return (
+    <Link href={href} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface">
+      <Icon name={icon} className="text-muted" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium">{label}</span>
+        {detail && <span className="block truncate text-[13px] text-muted">{detail}</span>}
+      </span>
+      {status}
+      <Icon name="chevronRight" size={16} className="text-faint" />
+    </Link>
+  );
+}
+
+type WalletRow = { t: keyof typeof CREDENTIAL_LABELS; c?: { number: string | null; expiresAt: Date | null; status: string; verifiedBy: string | null; reviewNote: string | null }; tone: "grey" | "blue" | "red" | "amber" | "green"; label: string };
+
+function CredentialRow({ r, refresher }: { r: WalletRow; refresher?: { session: { startsAt: Date } } }) {
+  const { t, c, tone, label } = r;
+  const canAdd = WORKER_ADDABLE.includes(t) && (!c || c.status === "REJECTED" || tone === "amber" || tone === "red");
+  const canRenew = RENEWABLE[t] && (tone === "amber" || tone === "red" || !c);
+  return (
+    <div className="px-4 py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium">{CREDENTIAL_LABELS[t]}</p>
+          <p className="text-[13px] text-muted">
+            {c?.number ? `${c.number} · ` : ""}
+            {c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : !c ? "Not added yet" : c.status === "VERIFIED" ? "No expiry" : c.status === "PENDING" ? "Sent for checking" : "Not accepted"}
+            {c?.verifiedBy ? ` · ${c.verifiedBy}` : ""}
+          </p>
+          {c?.status === "REJECTED" && c.reviewNote && <p className="mt-1 text-[13px] text-warn">{c.reviewNote}</p>}
+        </div>
+        <Pill tone={tone} className="mt-1">{label}</Pill>
+      </div>
+      {(canAdd || canRenew) && (
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {canAdd && <Link href={`/worker/checks?type=${t}`} className={buttonClass("secondary", "sm")}>{c ? "Add the new one" : "Add it"}</Link>}
+          {canRenew && (
+            <Link href={`/worker/refresher?type=${t}`} className={buttonClass(refresher ? "secondary" : "primary", "sm")}>
+              {refresher ? `Refresher booked ${fmtDay(refresher.session.startsAt)}` : "Book a course with the RTO"}
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 type ShiftView = {
@@ -372,35 +493,43 @@ type ShiftView = {
   facility: { name: string; suburb: string };
 };
 
+function ConfirmBody({ shift }: { shift: ShiftView }) {
+  const hours = (shift.endsAt.getTime() - shift.startsAt.getTime()) / 3_600_000;
+  return (
+    <>
+      <span className="block font-medium text-ink">{shift.facility.name}, {shift.facility.suburb}</span>
+      <span className="block">{fmtShift(shift.startsAt, shift.endsAt)} · {hours} h · ${Number(shift.hourlyRate.toString()).toFixed(2)}/h base</span>
+      <span className="mt-2 block">The facility is told straight away. If you can no longer go, tell them as early as you can.</span>
+    </>
+  );
+}
+
 function ShiftCard({ shift, reasons, score, highlight, children }: { shift: ShiftView; reasons?: string[]; score?: number; highlight?: boolean; children?: React.ReactNode }) {
   const hours = (shift.endsAt.getTime() - shift.startsAt.getTime()) / 3_600_000;
   return (
-    <Card className={highlight ? "ring-2 ring-brand-500" : ""}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-semibold">{shift.facility.name}</p>
-          <p className="text-xs text-zinc-500">
+    <Card as="article" className={highlight ? "border-line-strong shadow-pop" : ""}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[17px] font-semibold leading-snug">{shift.facility.name}</h3>
+          <p className="text-[13px] text-muted">
             {shift.facility.suburb} · {SETTING_LABELS[shift.setting]} · {ROLE_LABELS[shift.role]}
           </p>
         </div>
-        {score !== undefined && <Pill tone="green">{score}% fit</Pill>}
+        {score !== undefined && <span className="tabular shrink-0 text-sm font-semibold text-accent-ink">{score}% fit</span>}
       </div>
-      <p className="mt-2 text-sm">{fmtShift(shift.startsAt, shift.endsAt)}</p>
-      <p className="text-sm text-zinc-600">
-        ${Number(shift.hourlyRate.toString()).toFixed(2)}/h base · {hours}h
-      </p>
-      {(shift.skills.length > 0 || shift.language || shift.involvesChildren) && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {shift.skills.map((s) => (
-            <Pill key={s}>{SKILL_LABELS[s] ?? s}</Pill>
-          ))}
-          {shift.language && <Pill tone="blue">{shift.language} speaker wanted</Pill>}
-          {shift.involvesChildren && <Pill tone="amber">Children: WWCC</Pill>}
-        </div>
-      )}
-      {shift.notes && <p className="mt-2 text-xs text-zinc-500">{shift.notes}</p>}
-      {reasons && reasons.length > 0 && <p className="mt-2 text-xs text-brand-700">Why you: {reasons.join(" · ")}</p>}
-      {children && <div className="mt-3 flex gap-2">{children}</div>}
+      <p className="mt-3 text-[15px] font-medium">{fmtShift(shift.startsAt, shift.endsAt)}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <Pill>${Number(shift.hourlyRate.toString()).toFixed(2)}/h base</Pill>
+        <Pill>{hours} h</Pill>
+        {shift.skills.map((s) => (
+          <Pill key={s}>{SKILL_LABELS[s] ?? s}</Pill>
+        ))}
+        {shift.language && <Pill>{shift.language} speaker wanted</Pill>}
+        {shift.involvesChildren && <Pill>Children: WWCC</Pill>}
+      </div>
+      {shift.notes && <p className="mt-2 text-[13px] text-muted">{shift.notes}</p>}
+      {reasons && reasons.length > 0 && <p className="mt-3 text-[13px] text-muted"><span className="font-medium text-ink">Why you:</span> {reasons.join(" · ")}</p>}
+      {children && <div className="mt-4 grid grid-cols-2 gap-2">{children}</div>}
     </Card>
   );
 }

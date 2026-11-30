@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
 import { signIn } from "./actions";
 import { SETTING_LABELS } from "@/lib/compliance";
+import { Avatar } from "@/components/ui";
+import { Icon, type IconName } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -19,73 +21,70 @@ export default async function Home() {
   ]);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10">
-      <div className="mb-8">
-        <p className="text-sm font-semibold text-brand-600">Pilot demo · Western Sydney</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">CareMatch</h1>
-        <p className="mt-2 max-w-2xl text-zinc-600">Trained by us, verified once, ready for every shift. Pick who you want to be. All people and organisations here are fictional sample data.</p>
+    <main className="mx-auto max-w-5xl px-4 pb-16 pt-12 sm:px-6 sm:pt-20">
+      <div className="mb-10 max-w-2xl">
+        <span aria-hidden="true" className="mb-5 grid size-10 place-items-center rounded-[10px] bg-accent text-on-accent"><Icon name="heart" size={20} /></span>
+        <h1 className="text-[32px] font-semibold leading-tight tracking-tight sm:text-[40px]">CareMatch</h1>
+        <p className="mt-2 text-[17px] text-muted">Trained by us, verified once, ready for every shift.</p>
+        <p className="mt-4 text-sm text-muted">Pilot demo, Western Sydney. Choose who to sign in as. Everyone here is fictional sample data.</p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-3">
-        <section className="rounded-xl border border-black/5 bg-white p-5 shadow-sm">
-          <h2 className="font-semibold">Worker app</h2>
-          <p className="mb-4 text-sm text-zinc-600">Mobile web app. Best viewed on a phone.</p>
-          <ul className="space-y-1">
-            {workers.map((w) => (
-              <li key={w.id}>
-                <form action={signIn}>
-                  <input type="hidden" name="kind" value="worker" />
-                  <input type="hidden" name="id" value={w.id} />
-                  <button className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-brand-50">
-                    <span>{w.name}</span>
-                    <span className="text-xs text-zinc-500">
-                      {STAGE_LABEL[w.stage]}
-                      {w.visaType === "STUDENT" ? " · student visa" : ""}
-                    </span>
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <div className="grid gap-5 md:grid-cols-3 md:items-start">
+        <Group icon="user" title="Worker app" note="Mobile app. Best on a phone.">
+          {workers.map((w) => (
+            <PersonaButton key={w.id} kind="worker" id={w.id} label={w.name} detail={`${STAGE_LABEL[w.stage]}${w.visaType === "STUDENT" ? " · student visa" : ""}`} avatar />
+          ))}
+        </Group>
 
-        <section className="rounded-xl border border-black/5 bg-white p-5 shadow-sm">
-          <h2 className="font-semibold">Facility portal</h2>
-          <p className="mb-4 text-sm text-zinc-600">Post shifts, see a compliant shortlist, book.</p>
-          <ul className="space-y-1">
-            {facilities.map((f) => (
-              <li key={f.id}>
-                <form action={signIn}>
-                  <input type="hidden" name="kind" value="facility" />
-                  <input type="hidden" name="id" value={f.id} />
-                  <button className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-brand-50">
-                    <span>{f.name}</span>
-                    <span className="text-xs text-zinc-500">{SETTING_LABELS[f.setting]}</span>
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Group icon="calendar" title="Facility portal" note="Post shifts, see a compliant shortlist, book.">
+          {facilities.map((f) => (
+            <PersonaButton key={f.id} kind="facility" id={f.id} label={f.name} detail={SETTING_LABELS[f.setting]} />
+          ))}
+        </Group>
 
-        <section className="rounded-xl border border-black/5 bg-white p-5 shadow-sm">
-          <h2 className="font-semibold">RTO console</h2>
-          <p className="mb-4 text-sm text-zinc-600">Cohort pipeline and readiness for every student.</p>
-          <form action={signIn}>
-            <input type="hidden" name="kind" value="rto" />
-            <input type="hidden" name="id" value="rto" />
-            <button className="w-full rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">Open as RTO admin</button>
-          </form>
-        
-          <h2 className="mt-6 font-semibold">CareMatch ops</h2>
-          <p className="mb-4 text-sm text-zinc-600">Verify checks and review flagged interviews.</p>
-          <form action={signIn}>
-            <input type="hidden" name="kind" value="ops" />
-            <input type="hidden" name="id" value="K. Morgan" />
-            <button className="w-full rounded-lg bg-white px-3 py-2 text-sm font-semibold text-ink ring-1 ring-inset ring-zinc-300 hover:bg-zinc-50">Open the review queue</button>
-          </form>
-        </section>
+        <div className="space-y-5">
+          <Group icon="book" title="RTO console" note="Cohort readiness, skills, references and renewals.">
+            <PersonaButton kind="rto" id="rto" label="Western Sydney campus" detail="RTO admin" />
+          </Group>
+          <Group icon="inbox" title="CareMatch ops" note="Verify checks and review flagged interviews.">
+            <PersonaButton kind="ops" id="K. Morgan" label="K. Morgan" detail="Review queue" />
+          </Group>
+        </div>
       </div>
     </main>
+  );
+}
+
+function Group({ icon, title, note, children }: { icon: IconName; title: string; note: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-card border border-line bg-raised">
+      <div className="flex items-start gap-3 border-b border-line p-4">
+        <Icon name={icon} className="mt-0.5 text-accent-ink" />
+        <div>
+          <h2 className="font-semibold">{title}</h2>
+          <p className="text-[13px] text-muted">{note}</p>
+        </div>
+      </div>
+      <ul className="p-1.5">{children}</ul>
+    </section>
+  );
+}
+
+function PersonaButton({ kind, id, label, detail, avatar }: { kind: string; id: string; label: string; detail: string; avatar?: boolean }) {
+  return (
+    <li>
+      <form action={signIn}>
+        <input type="hidden" name="kind" value={kind} />
+        <input type="hidden" name="id" value={id} />
+        <button className="group flex w-full items-center gap-3 rounded-control px-2.5 py-2 text-left transition-colors hover:bg-surface">
+          {avatar && <Avatar name={label} size="sm" />}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{label}</span>
+            <span className="block truncate text-xs text-muted">{detail}</span>
+          </span>
+          <Icon name="chevronRight" size={16} className="text-faint transition-transform group-hover:translate-x-0.5" />
+        </button>
+      </form>
+    </li>
   );
 }
