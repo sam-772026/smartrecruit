@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { audit, loadWorker, toMatchShift, toMatchWorker } from "@/lib/data";
 import { checkEligibility } from "@/lib/compliance";
-import { readVideoFile } from "@/lib/video-store";
+import { videoResponse } from "@/lib/video-response";
 
 /**
  * Who may watch a worker's video: the worker, RTO staff, and a facility that has booked the worker
@@ -32,17 +32,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!(await canView(s.kind, s.id, v.workerId))) return new NextResponse("Not found", { status: 404 });
   if (s.kind === "facility") await audit(`facility:${s.id}`, "video.viewed", `video:${v.id}`);
 
-  const { data, size } = await readVideoFile(v.filePath);
-  const headers = { "Content-Type": v.mimeType ?? "video/webm", "Accept-Ranges": "bytes", "Cache-Control": "private, no-store" };
-  const range = req.headers.get("range");
-  const m = range?.match(/bytes=(\d*)-(\d*)/);
-  if (m) {
-    const start = m[1] ? Number(m[1]) : 0;
-    const end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
-    return new NextResponse(new Uint8Array(data.subarray(start, end + 1)), {
-      status: 206,
-      headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": String(end - start + 1) },
-    });
-  }
-  return new NextResponse(new Uint8Array(data), { headers: { ...headers, "Content-Length": String(size) } });
+  return videoResponse(req, v.filePath, v.mimeType);
 }

@@ -6,7 +6,8 @@ import { getAi, AiUnavailableError } from "./ai";
 import { QUESTIONS, interviewBand, interviewScore, reviewReason, type InterviewResult, type InterviewRole, VIDEO_PROMPTS, type VideoResult } from "./ai/rubric";
 import { Prisma, type Worker, type Cohort } from "@prisma/client";
 
-export type StoredAnswer = { questionId: string; answer: string };
+/** clipId is set when the worker spoke their answer; `answer` is then the transcript they checked. */
+export type StoredAnswer = { questionId: string; answer: string; clipId?: string };
 
 /** Which question bank a worker gets: disability support for Cert IV disability students or DSW-only workers. */
 export function interviewRoleFor(w: Worker & { cohort: Cohort | null }): InterviewRole {
@@ -30,14 +31,14 @@ export async function startInterview(workerId: string) {
 
 export const MIN_ANSWER_CHARS = 30;
 
-export async function saveAnswer(workerId: string, interviewId: string, questionId: string, answer: string) {
+export async function saveAnswer(workerId: string, interviewId: string, questionId: string, answer: string, clipId?: string) {
   const it = await db.interview.findUniqueOrThrow({ where: { id: interviewId } });
   if (it.workerId !== workerId || it.status !== "IN_PROGRESS") throw new Error("Interview not open");
   const qs = QUESTIONS[it.role as InterviewRole];
   const answers = (it.answers as StoredAnswer[]) ?? [];
   const expected = qs[answers.length];
   if (!expected || expected.id !== questionId) return it; // stale form resubmission
-  answers.push({ questionId, answer: answer.trim().slice(0, 4000) });
+  answers.push({ questionId, answer: answer.trim().slice(0, 4000), ...(clipId ? { clipId } : {}) });
   return db.interview.update({ where: { id: interviewId }, data: { answers } });
 }
 

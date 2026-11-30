@@ -325,7 +325,8 @@ function InterviewReview({ db, update, task, canAct, finish }: ReviewProps) {
             return (
               <li key={q.id}>
                 <p className="font-medium">{i + 1}. {q.text}</p>
-                <p className="mt-1 rounded bg-zinc-50 p-2">{a?.answer ?? "No answer"}</p>
+                {a?.clipId && <div className="mt-1 grid aspect-video max-w-sm place-items-center rounded-lg bg-zinc-800 text-xs text-zinc-300">Spoken answer: the clip plays here in the app</div>}
+                <p className="mt-1 rounded bg-zinc-50 p-2">{a?.clipId && <span className="mr-1 text-xs font-medium text-zinc-500">Transcript:</span>}{a?.answer ?? "No answer"}</p>
                 {sc && <p className="mt-1 text-xs text-zinc-500">Safety {sc.safety}/4 · person-centred {sc.personCentred}/4 · procedure {sc.procedure}/4 · {sc.comment}</p>}
                 <p className="text-xs text-zinc-400">Look for: {q.lookFor.join("; ")}</p>
               </li>

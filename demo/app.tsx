@@ -10,7 +10,7 @@ import {
 } from "../src/lib/compliance";
 import { SKILL_LABELS, scoreWorker, shortlist } from "../src/lib/matching";
 import {
-  BAND_LABELS, QUESTIONS, SAMPLE_TRANSCRIPTS, TAG_LABELS, VIDEO_PROMPTS, VIDEO_TAG_LABELS, interviewBand, interviewScore,
+  BAND_LABELS, QUESTIONS, SAMPLE_ANSWERS, SAMPLE_TRANSCRIPTS, TAG_LABELS, VIDEO_PROMPTS, VIDEO_TAG_LABELS, interviewBand, interviewScore,
   type Band, type InterviewResult, type InterviewRole, type VideoResult,
 } from "../src/lib/ai/rubric";
 import { stubProvider } from "../src/lib/ai/stub";
@@ -385,12 +385,13 @@ function InterviewFlow({ db, update, w }: { db: Db; update: Ctx["update"]; w: Wo
   const it = [...db.interviews].reverse().find((i) => i.workerId === w.id);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [spoken, setSpoken] = useState<"no" | "recording" | "check">("no");
   if (!it) {
     return (
       <>
         <Card>
           <h1 className="text-lg font-semibold">Five real situations, in your own words</h1>
-          <p className="mt-2 text-sm text-zinc-600">Read five short scenarios and type what you would do. It takes 10 to 15 minutes. Spelling and grammar don&apos;t count.</p>
+          <p className="mt-2 text-sm text-zinc-600">Read five short scenarios and say what you would do: type it, or record yourself saying it. It takes 10 to 15 minutes. Spelling and grammar don&apos;t count, and for recordings only your words are read, never your face, accent or manner.</p>
         </Card>
         <Card className="text-sm"><Title>What we look at</Title><p>✓ Keeping people safe and staying within your role</p><p>✓ Dignity, choice and respectful care</p><p>✓ Following the plan, reporting and asking for help</p></Card>
         <Btn className="w-full py-3" onClick={() => update((d) => { d.interviews.push({ id: uid(), workerId: w.id, role: roleFor(w, d), status: "IN_PROGRESS", answers: [], result: null, band: null }); })}>Start interview</Btn>
@@ -401,8 +402,9 @@ function InterviewFlow({ db, update, w }: { db: Db; update: Ctx["update"]; w: Wo
   if (it.status === "IN_PROGRESS") {
     const q = qs[it.answers.length];
     const submit = async () => {
-      const answers = [...it.answers, { questionId: q.id, answer: text.trim() }];
+      const answers = [...it.answers, { questionId: q.id, answer: text.trim(), ...(spoken === "check" ? { clipId: "demo" } : {}) }];
       setText("");
+      setSpoken("no");
       if (answers.length < qs.length) {
         update((d) => { d.interviews.find((x) => x.id === it.id)!.answers = answers; });
         return;
@@ -422,11 +424,29 @@ function InterviewFlow({ db, update, w }: { db: Db; update: Ctx["update"]; w: Wo
       <>
         <div><p className="mb-1 text-xs text-zinc-500">Question {it.answers.length + 1} of {qs.length} · {ROLE_LABELS[it.role as Role]}</p><Progress value={it.answers.length} max={qs.length} /></div>
         <Card><p className="text-base font-medium leading-relaxed">{q.text}</p></Card>
-        <textarea id="answer" value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="What would you do, step by step?" className="w-full rounded-xl border border-zinc-300 bg-white p-3 text-base" />
-        <div className="flex gap-2">
-          <Btn className="flex-1 py-3" disabled={text.trim().length < 30 || busy} onClick={submit}>{it.answers.length + 1 === qs.length ? "Finish and get my summary" : "Next question"}</Btn>
-          <Btn variant="secondary" onClick={() => setText(`I would ${q.lookFor.join(", then ")}. I'd stay calm, explain what is happening and report it to the RN or team leader.`)}>Fill example</Btn>
-        </div>
+        {spoken === "recording" ? (
+          <>
+            <Card className="text-sm">I agree to CareMatch storing this recording in Australia. Only the words I say are assessed. My RTO and CareMatch reviewers see it, never facilities, and I can delete it once my interview is scored.</Card>
+            <div className="grid aspect-[4/3] place-items-center rounded-2xl bg-black px-6 text-center text-sm text-zinc-400">The real app records your answer here with your phone camera. This demo skips the camera and goes straight to the transcript.</div>
+            <Btn className="w-full py-3" onClick={() => { setText(SAMPLE_ANSWERS[q.id] ?? ""); setSpoken("check"); }}>Record my answer (demo)</Btn>
+            <button className="block w-full text-center text-sm font-medium text-brand-700" onClick={() => setSpoken("no")}>Type my answer instead</button>
+          </>
+        ) : (
+          <>
+            {spoken === "check" && (
+              <>
+                <div className="grid aspect-[4/3] place-items-center rounded-2xl bg-zinc-800 text-sm text-zinc-300">Your recorded answer plays here</div>
+                <Card className="text-sm"><p className="font-medium">Check the transcript of your answer</p><p className="mt-1 text-zinc-600">This is what gets scored. Fix anything the captions got wrong so it matches what you said.</p></Card>
+              </>
+            )}
+            <textarea id="answer" value={text} onChange={(e) => setText(e.target.value)} rows={8} placeholder="What would you do, step by step?" className="w-full rounded-xl border border-zinc-300 bg-white p-3 text-base" />
+            <div className="flex gap-2">
+              <Btn className="flex-1 py-3" disabled={text.trim().length < 30 || busy} onClick={submit}>{it.answers.length + 1 === qs.length ? "Finish and get my summary" : "Next question"}</Btn>
+              {spoken === "no" && <Btn variant="secondary" onClick={() => setText(`I would ${q.lookFor.join(", then ")}. I'd stay calm, explain what is happening and report it to the RN or team leader.`)}>Fill example</Btn>}
+            </div>
+            <button className="block w-full text-center text-sm font-medium text-brand-700" onClick={() => { setText(""); setSpoken(spoken === "check" ? "recording" : "recording"); }}>{spoken === "check" ? "Record it again" : "Prefer to say it? Record your answer"}</button>
+          </>
+        )}
         <p className="text-xs text-zinc-500">Demo: answers are scored by the stand-in scorer. With an API key the real app uses Claude.</p>
       </>
     );
