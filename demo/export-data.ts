@@ -19,6 +19,9 @@ const db = new PrismaClient();
     refresherSessions: await db.refresherSession.findMany(),
     refresherBookings: await db.refresherBooking.findMany(),
     reviewTasks: await db.reviewTask.findMany(),
+    courses: await db.course.findMany({ orderBy: [{ kind: "asc" }, { title: "asc" }] }),
+    courseEnrolments: await db.courseEnrolment.findMany(),
+    upskillSettings: await db.upskillSettings.findMany(),
   };
   writeFileSync("demo/data.json", JSON.stringify(data, (k, v) => (k === "hourlyRate" || k === "placementHours" ? Number(v) : v)));
   await db.$disconnect();
