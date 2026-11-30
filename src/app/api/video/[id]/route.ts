@@ -10,7 +10,7 @@ import { readVideoFile } from "@/lib/video-store";
  * or currently has an open shift the worker is eligible for (i.e. would see them on a shortlist).
  */
 async function canView(kind: string, viewerId: string, workerId: string): Promise<boolean> {
-  if (kind === "rto") return true;
+  if (kind === "rto" || kind === "ops") return true;
   if (kind === "worker") return viewerId === workerId;
   if (kind !== "facility") return false;
   const booked = await db.booking.count({ where: { workerId, shift: { facilityId: viewerId } } });

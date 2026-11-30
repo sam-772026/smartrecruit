@@ -16,6 +16,7 @@ import {
 } from "@/lib/compliance";
 import { CULTURE_TAGS, SKILL_LABELS, scoreWorker } from "@/lib/matching";
 import { RENEWABLE } from "@/lib/alerts";
+import { WORKER_ADDABLE } from "@/lib/integrations/checks";
 import { daysUntil, fmtDay, fmtShift } from "@/lib/time";
 import { Button, Card, Pill, Progress, SectionTitle } from "@/components/ui";
 import { acceptShift, declineShift, signOut } from "../actions";
@@ -249,7 +250,7 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
             <SectionTitle>Credential wallet</SectionTitle>
             <div className="space-y-2">
               {(Object.keys(CREDENTIAL_LABELS) as (keyof typeof CREDENTIAL_LABELS)[])
-                .filter((t) => worker.credentials.some((c) => c.type === t) || ["NDIS_SCREENING", "POLICE_CHECK", "FIRST_AID", "CPR", "CODE_OF_CONDUCT"].includes(t))
+                .filter((t) => worker.credentials.some((c) => c.type === t) || ["NDIS_SCREENING", "POLICE_CHECK", "FIRST_AID", "CPR", "CODE_OF_CONDUCT"].includes(t) || (t === "VISA_WORK_RIGHTS" && worker.visaType !== "CITIZEN" && worker.visaType !== "PERMANENT_RESIDENT"))
                 .map((t) => {
                   // Newest first, so a renewed credential replaces the old one here.
                   const c = worker.credentials.filter((x) => x.type === t).sort((x, y) => (y.expiresAt?.getTime() ?? 8.64e15) - (x.expiresAt?.getTime() ?? 8.64e15))[0];
@@ -262,9 +263,13 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                         <p className="text-sm font-medium">{CREDENTIAL_LABELS[t]}</p>
                         <p className="text-xs text-zinc-500">
                           {c?.number ? `${c.number} · ` : ""}
-                          {c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : c?.status === "VERIFIED" ? "No expiry" : "Upload to get started"}
+                          {c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : !c ? "Not added yet" : c.status === "VERIFIED" ? "No expiry" : c.status === "PENDING" ? "Sent for checking" : "Not accepted"}
                           {c?.verifiedBy ? ` · ${c.verifiedBy}` : ""}
                         </p>
+                        {c?.status === "REJECTED" && c.reviewNote && <p className="text-xs text-amber-800">{c.reviewNote}</p>}
+                        {WORKER_ADDABLE.includes(t) && (!c || c.status === "REJECTED" || tone === "amber" || tone === "red") && (
+                          <Link href={`/worker/checks?type=${t}`} className="mr-3 text-xs font-semibold text-brand-700">{c ? "Add the new one →" : "Add it →"}</Link>
+                        )}
                         {RENEWABLE[t] && (tone === "amber" || tone === "red" || !c) && (
                           <Link href={`/worker/refresher?type=${t}`} className="text-xs font-semibold text-brand-700">
                             {refresherFor(t) ? `Refresher booked ${fmtDay(refresherFor(t)!.session.startsAt)}` : "Book a course with the RTO →"}

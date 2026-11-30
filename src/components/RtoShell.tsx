@@ -5,6 +5,8 @@ export const RTO_NAV: [string, string][] = [
   ["/rto/badges", "Badges"],
   ["/rto/references", "References"],
   ["/rto/refreshers", "Refreshers and alerts"],
+  ["/rto/import", "Import"],
+  ["/rto/outcomes", "Outcomes"],
 ];
 
 export function RtoShell({ children }: { children: React.ReactNode }) {

@@ -54,8 +54,8 @@ Sign-in is a demo persona picker for now. It is replaced by one-time codes (work
 
 1. Vertical slice (this) ✔
 2. AI interview and video intro (transcript-only scoring) ✔
-3. Badges admin, placement reference, expiry alerts with renewal booking, ops review queue, outcomes report
-4. Student management system import; NDIS, AHPRA and VEVO checks
+3. Badges admin, placement reference, expiry alerts with renewal booking, language and culture matching ✔
+4. Credential checks and ops review queue, student management system import, outcomes report ✔
 5. Deploy to AWS Sydney, real sign-in, security hardening
 
 ## Clickable demo
@@ -84,3 +84,24 @@ npm run demo:build                      # writes demo/dist/carematch-demo.html (
 - **Language and culture**: facilities list residents' languages and cultural or faith practices (`/facility/profile`);
   workers optionally list languages and practices they know (`/worker/profile`). Up to 10 points, positive only, never a
   filter. Cultural items are framed as knowledge, not the worker's own background.
+
+## Milestone 4: checks, ops review queue, student import, outcomes
+
+- **Credential checks** (`src/lib/integrations/checks.ts`): format rules for NDIS screening, AHPRA, WWCC, VEVO, police check,
+  first aid and CPR, with the official register and steps for each. Workers add their own at `/worker/checks?type=…`; the
+  check stays pending until ops confirms it. Every check goes through a `Verifier`; all are manual for now, so an API
+  (for example a VEVO or police check provider) can replace one without changing the screens.
+- **Ops review queue** (`/ops`, sign in as "CareMatch ops"): checks (24 h target), flagged interviews and videos that the AI
+  couldn't assess (48 h). Tasks open automatically (`src/lib/review.ts`), are claimed by one reviewer at a time, and show
+  on time, due soon or overdue. Verifying needs a tick confirming the reviewer checked the official source; rejecting or
+  asking for more sends the worker a message. Video "record again" deletes the clip.
+- **Student import** (`/rto/import`): CSV from any student management system, as a student list or a results list
+  (AVETMISS outcome 20, 51 or 60 counts as complete). Preview first; applying only adds units, raises placement hours,
+  records first aid and CPR issued by the RTO, and creates new students. It never deletes. Each change is audited.
+- **Check records import** (`/rto/import?source=checks`, `src/lib/integrations/checks-import.ts`): one row per check from the
+  RTO's in-house records system. First aid, CPR, vaccinations and code of conduct arrive verified as RTO records; NDIS
+  screening, police checks, WWCC, AHPRA and visas arrive pending and open an ops task to confirm on the official register.
+  Manual handling adds unit HLTWHS005. Expired checks, checks already held and unknown students are skipped.
+- **Outcomes** (`/rto/outcomes`, CSV at `/api/rto/outcomes.csv`): fill rate and graduates working within 30 days against the
+  pilot targets (70% and 50%), time to fill, days to first shift, repeat bookings, renewals and rehire rate, by cohort and
+  per student. The CSV is safe to open in Excel (no formula injection).

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { openTask } from "./review";
 import { audit } from "./data";
 import { getAi, AiUnavailableError } from "./ai";
 import { QUESTIONS, interviewBand, interviewScore, reviewReason, type InterviewResult, type InterviewRole, VIDEO_PROMPTS, type VideoResult } from "./ai/rubric";
@@ -75,6 +76,7 @@ export async function finishInterview(workerId: string, interviewId: string) {
     });
   }
   await db.worker.update({ where: { id: workerId }, data: { interviewDone: true } });
+  if (updated.reviewReason) await openTask(db, "INTERVIEW", interviewId, workerId, updated.reviewReason);
   await audit(`worker:${workerId}`, "interview.completed", `interview:${interviewId}`, { status: updated.status, band: updated.band, provider: ai.name });
   return updated;
 }
@@ -112,6 +114,7 @@ export async function scoreVideo(workerId: string, videoId: string, transcript: 
   for (const o of older) await deleteVideoRecord(o.id);
   const updated = await db.videoIntro.update({ where: { id: videoId }, data });
   await db.worker.update({ where: { id: workerId }, data: { videoIntroDone: true } });
+  if (updated.status === "NEEDS_HUMAN") await openTask(db, "VIDEO", videoId, workerId, "The AI couldn't assess this transcript");
   await audit(`worker:${workerId}`, "video.scored", `video:${videoId}`, { status: updated.status, provider: ai.name });
   return updated;
 }
@@ -121,5 +124,6 @@ export async function deleteVideoRecord(videoId: string) {
   const v = await db.videoIntro.findUnique({ where: { id: videoId } });
   if (!v) return;
   if (v.filePath) await removeVideoFile(v.filePath);
+  await db.reviewTask.updateMany({ where: { kind: "VIDEO", subjectId: videoId, status: "OPEN" }, data: { status: "DONE", outcome: "deleted-by-worker", closedBy: `worker:${v.workerId}`, closedAt: new Date() } });
   await db.videoIntro.update({ where: { id: videoId }, data: { status: "DELETED", filePath: null, transcript: null, result: Prisma.DbNull } });
 }

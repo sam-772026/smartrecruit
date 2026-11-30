@@ -6,7 +6,7 @@ import raw from "./data.json";
 import type { MatchShift, MatchWorker } from "../src/lib/matching";
 import type { CredentialLike, CredentialType, Role, Setting, VisaType } from "../src/lib/compliance";
 
-export type Credential = CredentialLike & { id: string; number: string | null; verifiedBy: string | null };
+export type Credential = CredentialLike & { id: string; number: string | null; verifiedBy: string | null; issuedAt?: Date | null; createdAt?: Date; reviewNote?: string | null; conditions?: string | null; addedBy?: string | null };
 export type Badge = { id: string; skill: string; label: string; trainerName: string; verifiedAt: Date; evidence: string | null; unitCode: string | null; revokedAt: Date | null; revokedReason: string | null };
 export type Worker = {
   id: string; name: string; studentId: string | null; cohortId: string | null; stage: string; suburb: string; lat: number; lng: number;
@@ -26,19 +26,25 @@ export type RefresherSession = { id: string; credentialType: CredentialType; sta
 export type RefresherBooking = { id: string; sessionId: string; workerId: string; status: "BOOKED" | "CANCELLED" | "ATTENDED" | "NO_SHOW"; createdAt: Date };
 export type Shift = {
   id: string; facilityId: string; role: Role; setting: Setting; startsAt: Date; endsAt: Date; skills: string[]; involvesChildren: boolean;
-  language: string | null; hourlyRate: number; notes: string | null; status: "OPEN" | "OFFERED" | "BOOKED" | "CANCELLED";
+  language: string | null; hourlyRate: number; notes: string | null; status: "OPEN" | "OFFERED" | "BOOKED" | "CANCELLED"; createdAt?: Date;
 };
-export type Booking = { id: string; shiftId: string; workerId: string; status: "OFFERED" | "ACCEPTED" | "DECLINED" | "CANCELLED"; matchScore: number; reasons: string[] };
-export type Interview = { id: string; workerId: string; role: string; status: string; answers: { questionId: string; answer: string }[]; result: unknown; band: string | null };
+export type Booking = { id: string; shiftId: string; workerId: string; status: "OFFERED" | "ACCEPTED" | "DECLINED" | "CANCELLED"; matchScore: number; reasons: string[]; respondedAt?: Date | null };
+export type Interview = { id: string; workerId: string; role: string; status: string; answers: { questionId: string; answer: string }[]; result: unknown; band: string | null; reviewReason?: string | null; reviewNote?: string | null; reviewedBy?: string | null };
 export type Video = { id: string; workerId: string; promptKey: string; promptText: string; transcript: string | null; result: unknown; status: string };
+
+export type ReviewTask = {
+  id: string; kind: "CREDENTIAL" | "INTERVIEW" | "VIDEO"; subjectId: string; workerId: string; reason: string; status: "OPEN" | "DONE";
+  createdAt: Date; dueAt: Date; claimedBy: string | null; claimedAt: Date | null; outcome: string | null; note: string | null; closedBy: string | null; closedAt: Date | null;
+};
 
 export interface Db {
   cohorts: Cohort[]; workers: Worker[]; facilities: Facility[]; shifts: Shift[]; bookings: Booking[];
   favourites: { facilityId: string; workerId: string }[]; interviews: Interview[]; videos: Video[];
   references: Reference[]; notifications: Notice[]; refresherSessions: RefresherSession[]; refresherBookings: RefresherBooking[];
+  reviewTasks: ReviewTask[];
 }
 
-const DATE_KEYS = new Set(["startsAt", "endsAt", "expiresAt", "issuedAt", "verifiedAt", "graduatedAt", "breakStart", "breakEnd", "createdAt", "completedAt", "respondedAt", "consentAt", "deleteAfter", "submittedAt", "linkIssuedAt", "shareConsentAt", "revokedAt", "readAt"]);
+const DATE_KEYS = new Set(["startsAt", "endsAt", "expiresAt", "issuedAt", "verifiedAt", "graduatedAt", "breakStart", "breakEnd", "createdAt", "completedAt", "respondedAt", "consentAt", "deleteAfter", "submittedAt", "linkIssuedAt", "shareConsentAt", "revokedAt", "readAt", "dueAt", "claimedAt", "closedAt", "reviewedAt"]);
 
 /** Whole days between the snapshot and today, so Sydney wall-clock times stay the same. */
 function dayShift(seededAt: string): number {
@@ -62,7 +68,7 @@ export function freshDb(): Db {
   return revive({ ...raw, seededAt: undefined }, delta) as unknown as Db;
 }
 
-const KEY = "carematch-demo-v2";
+const KEY = "carematch-demo-v3";
 
 export function loadDb(): Db {
   try {

@@ -23,8 +23,10 @@ import {
   BadgeBlock, FacilityResidents, ProfileEdit, ReferenceBlock, ReferenceRequest, RefresherFlow, RtoBadges, RtoReferences, RtoRefreshers,
   SupervisorForm, WorkerAlerts, bookedRefresher, unreadCount,
 } from "./m3";
+import { AddCheck, OpsConsole, RtoImportTabs, RtoOutcomes, addableFor, openTask, queueSize } from "./m4";
+import { reviewReason } from "../src/lib/ai/rubric";
 
-type Who = { kind: "home" } | { kind: "worker"; id: string } | { kind: "facility"; id: string } | { kind: "rto" } | { kind: "supervisor"; refId: string };
+type Who = { kind: "home" } | { kind: "worker"; id: string } | { kind: "facility"; id: string } | { kind: "rto" } | { kind: "ops" } | { kind: "supervisor"; refId: string };
 type Ctx = { db: Db; update: (fn: (d: Db) => void) => void; go: (w: Who) => void };
 
 import { Banner, Btn, Card, Pill, Progress, Title, tones } from "./ui";
@@ -39,6 +41,7 @@ function App() {
     try {
       const h = location.hash.slice(1);
       if (h === "rto") return { kind: "rto" };
+      if (h === "ops") return { kind: "ops" };
     } catch { /* ignore */ }
     return { kind: "home" };
   });
@@ -65,6 +68,7 @@ function App() {
       {who.kind === "worker" && <WorkerApp {...ctx} workerId={who.id} />}
       {who.kind === "facility" && <FacilityApp {...ctx} facilityId={who.id} />}
       {who.kind === "rto" && <RtoConsole {...ctx} />}
+      {who.kind === "ops" && <OpsConsole db={db} update={update} />}
       {who.kind === "supervisor" && <SupervisorForm db={db} update={update} refId={who.refId} done={() => ctx.go({ kind: "rto" })} />}
     </div>
   );
@@ -102,6 +106,9 @@ function Home({ db, go }: Ctx) {
           <h2 className="font-semibold">RTO console</h2>
           <p className="mb-3 text-sm text-zinc-600">Cohort pipeline and readiness for every student.</p>
           <Btn className="w-full" onClick={() => go({ kind: "rto" })}>Open as RTO admin</Btn>
+          <h2 className="mt-6 font-semibold">CareMatch ops</h2>
+          <p className="mb-3 text-sm text-zinc-600">Verify checks and review flagged interviews and videos.</p>
+          <Btn variant="secondary" className="w-full" onClick={() => go({ kind: "ops" })}>Open the review queue ({queueSize(db)})</Btn>
         </Card>
       </div>
     </main>
@@ -109,13 +116,15 @@ function Home({ db, go }: Ctx) {
 }
 
 // ---------- Worker ----------
-type WTab = "home" | "shifts" | "wallet" | "interview" | "video" | "alerts" | "refresher" | "profile" | "reference";
+type WTab = "home" | "shifts" | "wallet" | "interview" | "video" | "alerts" | "refresher" | "profile" | "reference" | "check";
 const SUB_TITLES: Partial<Record<WTab, string>> = { interview: "Screening interview", video: "Video intro", alerts: "Alerts", profile: "Languages and cultural knowledge", reference: "Placement reference" };
 
 function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
   const [tab, setTab] = useState<WTab>("home");
   const [refType, setRefType] = useState<CredentialType>("CPR");
   const openRefresher = (t: CredentialType) => { setRefType(t); setTab("refresher"); };
+  const [checkType, setCheckType] = useState<CredentialType>("WWCC");
+  const openCheck = (t: CredentialType) => { setCheckType(t); setTab("check"); };
   const [flash, setFlash] = useState<{ tone: "green" | "red" | "amber"; text: string } | null>(null);
   const w = db.workers.find((x) => x.id === workerId)!;
   const now = new Date();
@@ -194,7 +203,7 @@ function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
     <div className="mx-auto flex min-h-screen max-w-md flex-col bg-[#f5f7f6] shadow-sm">
       <header className="flex items-center justify-between bg-brand-700 px-4 py-3 text-white">
         {tab !== "home" && tab !== "shifts" && tab !== "wallet" ? (
-          <button onClick={() => { setTab("home"); setFlash(null); }} className="font-semibold">← {tab === "refresher" ? `${CREDENTIAL_LABELS[refType]} refresher` : SUB_TITLES[tab]}</button>
+          <button onClick={() => { setTab("home"); setFlash(null); }} className="font-semibold">← {tab === "refresher" ? `${CREDENTIAL_LABELS[refType]} refresher` : tab === "check" ? `Add ${CREDENTIAL_LABELS[checkType]}` : SUB_TITLES[tab]}</button>
         ) : (
           <>
             <div><p className="text-xs opacity-80">CareMatch</p><p className="font-semibold">Hi {w.name.split(" ")[0]}</p></div>
@@ -296,7 +305,8 @@ function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
             )}
           </>
         )}
-        {tab === "wallet" && <Wallet db={db} w={w} now={now} goto={setTab} openRefresher={openRefresher} />}
+        {tab === "wallet" && <Wallet db={db} w={w} now={now} goto={setTab} openRefresher={openRefresher} openCheck={openCheck} />}
+        {tab === "check" && <AddCheck update={update} w={w} type={checkType} done={() => setTab("wallet")} />}
         {tab === "alerts" && <WorkerAlerts db={db} update={update} w={w} />}
         {tab === "refresher" && <RefresherFlow db={db} update={update} w={w} type={refType} />}
         {tab === "profile" && <ProfileEdit update={update} w={w} />}
@@ -313,11 +323,12 @@ function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
   );
 }
 
-function Wallet({ db, w, now, goto, openRefresher }: { db: Db; w: Worker; now: Date; goto: (t: WTab) => void; openRefresher: (t: CredentialType) => void }) {
+function Wallet({ db, w, now, goto, openRefresher, openCheck }: { db: Db; w: Worker; now: Date; goto: (t: WTab) => void; openRefresher: (t: CredentialType) => void; openCheck: (t: CredentialType) => void }) {
+  const addable = addableFor(w);
   const refs = db.references.filter((r) => r.workerId === w.id);
   const gotRef = refs.some((r) => r.status === "SUBMITTED");
   const types = (Object.keys(CREDENTIAL_LABELS) as (keyof typeof CREDENTIAL_LABELS)[]).filter(
-    (t) => w.credentials.some((c) => c.type === t) || ["NDIS_SCREENING", "POLICE_CHECK", "FIRST_AID", "CPR", "CODE_OF_CONDUCT"].includes(t),
+    (t) => w.credentials.some((c) => c.type === t) || ["NDIS_SCREENING", "POLICE_CHECK", "FIRST_AID", "CPR", "CODE_OF_CONDUCT"].includes(t) || (t === "VISA_WORK_RIGHTS" && addable.includes(t)),
   );
   return (
     <>
@@ -332,7 +343,9 @@ function Wallet({ db, w, now, goto, openRefresher }: { db: Db; w: Worker; now: D
             <Card key={t} className="flex items-center justify-between gap-3 p-3">
               <div>
                 <p className="text-sm font-medium">{CREDENTIAL_LABELS[t]}</p>
-                <p className="text-xs text-zinc-500">{c?.number ? `${c.number} · ` : ""}{c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : c?.status === "VERIFIED" ? "No expiry" : "Upload to get started"}{c?.verifiedBy ? ` · ${c.verifiedBy}` : ""}</p>
+                <p className="text-xs text-zinc-500">{c?.number ? `${c.number} · ` : ""}{c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : !c ? "Not added yet" : c.status === "VERIFIED" ? "No expiry" : c.status === "PENDING" ? "Sent for checking" : "Not accepted"}{c?.verifiedBy ? ` · ${c.verifiedBy}` : ""}</p>
+                {c?.status === "REJECTED" && c.reviewNote && <p className="text-xs text-rose-700">{c.reviewNote}</p>}
+                {addable.includes(t) && (!c || c.status === "REJECTED" || tone === "red" || tone === "amber") && <button className="mr-3 text-xs font-semibold text-brand-700" onClick={() => openCheck(t)}>{c ? "Add the new one →" : "Add it →"}</button>}
                 {RENEWABLE[t] && (tone === "amber" || tone === "red" || !c) && <button className="text-xs font-semibold text-brand-700" onClick={() => openRefresher(t)}>{bookedRefresher(db, w.id, t) ? `Refresher booked ${fmtDay(bookedRefresher(db, w.id, t)!.s.startsAt)}` : "Book a course with the RTO →"}</button>}
               </div>
               <Pill tone={tone}>{label}</Pill>
@@ -398,7 +411,9 @@ function InterviewFlow({ db, update, w }: { db: Db; update: Ctx["update"]; w: Wo
       const result = await stubProvider.scoreInterview(it.role as InterviewRole, answers.map((a) => ({ question: qs.find((x) => x.id === a.questionId)!, answer: a.answer })));
       update((d) => {
         const x = d.interviews.find((y) => y.id === it.id)!;
-        Object.assign(x, { answers, result, status: "COMPLETED", band: interviewBand(result) });
+        const why = reviewReason(result, it.id);
+        Object.assign(x, { answers, result, status: "COMPLETED", band: interviewBand(result), reviewReason: why });
+        if (why) openTask(d, "INTERVIEW", it.id, w.id, why);
         d.workers.find((y) => y.id === w.id)!.interviewDone = true;
       });
       setBusy(false);
@@ -706,8 +721,8 @@ function ShiftDetail({ db, update, facilityId, shiftId }: Ctx & { facilityId: st
 
 // ---------- RTO ----------
 function RtoConsole(ctx: Ctx) {
-  const [tab, setTab] = useState<"pipeline" | "badges" | "references" | "refreshers">("pipeline");
-  const nav = [["pipeline", "Pipeline"], ["badges", "Badges"], ["references", "References"], ["refreshers", "Refreshers and alerts"]] as const;
+  const [tab, setTab] = useState<"pipeline" | "badges" | "references" | "refreshers" | "import" | "outcomes">("pipeline");
+  const nav = [["pipeline", "Pipeline"], ["badges", "Badges"], ["references", "References"], ["refreshers", "Refreshers and alerts"], ["import", "Import"], ["outcomes", "Outcomes"]] as const;
   return (
     <div>
       <header className="border-b border-black/5 bg-white">
@@ -721,6 +736,8 @@ function RtoConsole(ctx: Ctx) {
         {tab === "badges" && <RtoBadges db={ctx.db} update={ctx.update} />}
         {tab === "references" && <RtoReferences db={ctx.db} update={ctx.update} openSupervisor={(refId) => ctx.go({ kind: "supervisor", refId })} />}
         {tab === "refreshers" && <RtoRefreshers db={ctx.db} update={ctx.update} />}
+        {tab === "import" && <RtoImportTabs db={ctx.db} update={ctx.update} />}
+        {tab === "outcomes" && <RtoOutcomes db={ctx.db} />}
       </main>
     </div>
   );

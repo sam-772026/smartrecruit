@@ -113,6 +113,7 @@ model Worker {
   references        PlacementReference[]
   notifications     Notification[]
   refresherBookings RefresherBooking[]
+  reviewTasks       ReviewTask[]
 }
 
 model Credential {
@@ -127,6 +128,12 @@ model Credential {
   expiresAt  DateTime?
   verifiedBy String? // ops reviewer or "RTO record"
   createdAt  DateTime         @default(now())
+
+  // Set by ops when a check is rejected or more information is needed; shown to the worker.
+  reviewNote String?
+  // Visa work conditions, e.g. "8105", recorded from VEVO.
+  conditions String?
+  addedBy    String? // "worker", "rto import" or an ops reviewer
 
   @@index([workerId, type])
 }
@@ -239,6 +246,9 @@ model Interview {
   createdAt    DateTime        @default(now())
   completedAt  DateTime?
 
+  reviewedAt DateTime?
+  reviewNote String?
+
   @@index([workerId, status])
 }
 
@@ -260,6 +270,9 @@ model VideoIntro {
   createdAt   DateTime  @default(now())
   // Retention: delete 12 months after the worker's last activity (job in milestone 5).
   deleteAfter DateTime?
+
+  reviewedBy String?
+  reviewNote String?
 
   @@index([workerId])
 }
@@ -353,4 +366,37 @@ model RefresherBooking {
   createdAt DateTime         @default(now())
 
   @@unique([sessionId, workerId])
+}
+
+enum TaskKind {
+  CREDENTIAL
+  INTERVIEW
+  VIDEO
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+}
+
+// Ops review queue: anything a person must look at.
+model ReviewTask {
+  id        String     @id @default(cuid())
+  kind      TaskKind
+  subjectId String // credential, interview or video id
+  workerId  String
+  worker    Worker     @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  reason    String
+  status    TaskStatus @default(OPEN)
+  createdAt DateTime   @default(now())
+  dueAt     DateTime
+  claimedBy String?
+  claimedAt DateTime?
+  outcome   String? // e.g. "verified", "rejected", "more-info", "band:READY"
+  note      String?
+  closedBy  String?
+  closedAt  DateTime?
+
+  @@index([status, dueAt])
+  @@index([kind, subjectId])
 }

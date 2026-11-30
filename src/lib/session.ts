@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 
 /**
  * Demo sign-in. The pilot replaces this with a one-time code by SMS or email for workers
- * and work-account sign-in for facility and RTO staff (milestone 5).
+ * and work-account sign-in for facility, RTO and ops staff (milestone 5).
  */
-export type Session = { kind: "worker" | "facility" | "rto"; id: string };
+export type Session = { kind: "worker" | "facility" | "rto" | "ops"; id: string };
 
 const COOKIE = "cm_demo";
 
@@ -14,7 +14,7 @@ export async function getSession(): Promise<Session | null> {
   const v = (await cookies()).get(COOKIE)?.value;
   if (!v) return null;
   const [kind, id] = v.split(":");
-  if (kind !== "worker" && kind !== "facility" && kind !== "rto") return null;
+  if (kind !== "worker" && kind !== "facility" && kind !== "rto" && kind !== "ops") return null;
   return { kind, id };
 }
 
