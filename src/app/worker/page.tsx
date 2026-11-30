@@ -251,7 +251,8 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
               {(Object.keys(CREDENTIAL_LABELS) as (keyof typeof CREDENTIAL_LABELS)[])
                 .filter((t) => worker.credentials.some((c) => c.type === t) || ["NDIS_SCREENING", "POLICE_CHECK", "FIRST_AID", "CPR", "CODE_OF_CONDUCT"].includes(t))
                 .map((t) => {
-                  const c = worker.credentials.find((x) => x.type === t);
+                  // Newest first, so a renewed credential replaces the old one here.
+                  const c = worker.credentials.filter((x) => x.type === t).sort((x, y) => (y.expiresAt?.getTime() ?? 8.64e15) - (x.expiresAt?.getTime() ?? 8.64e15))[0];
                   const days = c?.expiresAt ? daysUntil(c.expiresAt, now) : null;
                   const tone = !c ? "grey" : c.status === "PENDING" ? "blue" : c.status === "REJECTED" ? "red" : days !== null && days < 0 ? "red" : days !== null && days <= 60 ? "amber" : "green";
                   const label = !c ? "Missing" : c.status === "PENDING" ? "Checking" : c.status === "REJECTED" ? "Rejected" : days !== null && days < 0 ? "Expired" : days !== null && days <= 60 ? `${days} days left` : "Verified";

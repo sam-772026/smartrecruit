@@ -16,35 +16,18 @@ import {
 import { stubProvider } from "../src/lib/ai/stub";
 import { daysUntil, fmtDay, fmtShift, parseSydneyLocal, sydneyAt } from "../src/lib/time";
 import { clearDb, freshDb, loadDb, saveDb, toMatchShift, toMatchWorker, uid, type Db, type Shift, type Worker } from "./store";
+import { CULTURE_TAGS, LANGUAGES } from "../src/lib/matching";
+import { RENEWABLE } from "../src/lib/alerts";
+import type { CredentialType } from "../src/lib/compliance";
+import {
+  BadgeBlock, FacilityResidents, ProfileEdit, ReferenceBlock, ReferenceRequest, RefresherFlow, RtoBadges, RtoReferences, RtoRefreshers,
+  SupervisorForm, WorkerAlerts, bookedRefresher, unreadCount,
+} from "./m3";
 
-type Who = { kind: "home" } | { kind: "worker"; id: string } | { kind: "facility"; id: string } | { kind: "rto" };
+type Who = { kind: "home" } | { kind: "worker"; id: string } | { kind: "facility"; id: string } | { kind: "rto" } | { kind: "supervisor"; refId: string };
 type Ctx = { db: Db; update: (fn: (d: Db) => void) => void; go: (w: Who) => void };
 
-// ---------- small UI ----------
-const tones = {
-  green: "bg-emerald-50 text-emerald-800 ring-emerald-600/20", amber: "bg-amber-50 text-amber-800 ring-amber-600/20",
-  red: "bg-rose-50 text-rose-800 ring-rose-600/20", grey: "bg-zinc-100 text-zinc-700 ring-zinc-500/20", blue: "bg-sky-50 text-sky-800 ring-sky-600/20",
-};
-const Pill = ({ tone = "grey", children }: { tone?: keyof typeof tones; children: React.ReactNode }) => (
-  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tones[tone]}`}>{children}</span>
-);
-const Card = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => (
-  <div className={`rounded-xl border border-black/5 bg-white p-4 shadow-sm ${className}`}>{children}</div>
-);
-const Btn = ({ children, variant = "primary", className = "", ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" }) => {
-  const v = { primary: "bg-brand-600 text-white hover:bg-brand-700", secondary: "bg-white text-ink ring-1 ring-inset ring-zinc-300 hover:bg-zinc-50", ghost: "text-brand-700 hover:bg-brand-50" }[variant];
-  return <button className={`inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold transition disabled:opacity-40 ${v} ${className}`} {...rest}>{children}</button>;
-};
-const Progress = ({ value, max, tone = "brand" }: { value: number; max: number; tone?: "brand" | "amber" }) => (
-  <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200">
-    <div className={`h-full ${tone === "amber" ? "bg-amber-500" : "bg-brand-500"}`} style={{ width: `${Math.max(0, Math.min(100, (value / max) * 100))}%` }} />
-  </div>
-);
-const Title = ({ children }: { children: React.ReactNode }) => <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">{children}</h2>;
-const Banner = ({ tone, children }: { tone: "green" | "red" | "amber"; children: React.ReactNode }) => {
-  const c = { green: "bg-emerald-50 text-emerald-900 border-emerald-200", red: "bg-rose-50 text-rose-900 border-rose-200", amber: "bg-amber-50 text-amber-900 border-amber-200" }[tone];
-  return <div className={`rounded-lg border px-3 py-2 text-sm ${c}`}>{children}</div>;
-};
+import { Banner, Btn, Card, Pill, Progress, Title, tones } from "./ui";
 
 const STAGES = [["ENROLLED", "Enrolled"], ["PLACEMENT", "On placement"], ["JOB_READY", "Job ready"], ["ACTIVE", "Active"], ["EMPLOYED", "Employed"]] as const;
 const stageLabel = (s: string) => STAGES.find(([k]) => k === s)?.[1] ?? s;
@@ -82,6 +65,7 @@ function App() {
       {who.kind === "worker" && <WorkerApp {...ctx} workerId={who.id} />}
       {who.kind === "facility" && <FacilityApp {...ctx} facilityId={who.id} />}
       {who.kind === "rto" && <RtoConsole {...ctx} />}
+      {who.kind === "supervisor" && <SupervisorForm db={db} update={update} refId={who.refId} done={() => ctx.go({ kind: "rto" })} />}
     </div>
   );
 }
@@ -125,10 +109,13 @@ function Home({ db, go }: Ctx) {
 }
 
 // ---------- Worker ----------
-type WTab = "home" | "shifts" | "wallet" | "interview" | "video";
+type WTab = "home" | "shifts" | "wallet" | "interview" | "video" | "alerts" | "refresher" | "profile" | "reference";
+const SUB_TITLES: Partial<Record<WTab, string>> = { interview: "Screening interview", video: "Video intro", alerts: "Alerts", profile: "Languages and cultural knowledge", reference: "Placement reference" };
 
 function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
   const [tab, setTab] = useState<WTab>("home");
+  const [refType, setRefType] = useState<CredentialType>("CPR");
+  const openRefresher = (t: CredentialType) => { setRefType(t); setTab("refresher"); };
   const [flash, setFlash] = useState<{ tone: "green" | "red" | "amber"; text: string } | null>(null);
   const w = db.workers.find((x) => x.id === workerId)!;
   const now = new Date();
@@ -206,10 +193,15 @@ function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col bg-[#f5f7f6] shadow-sm">
       <header className="flex items-center justify-between bg-brand-700 px-4 py-3 text-white">
-        {tab === "interview" || tab === "video" ? (
-          <button onClick={() => setTab("home")} className="font-semibold">← {tab === "interview" ? "Screening interview" : "Video intro"}</button>
+        {tab !== "home" && tab !== "shifts" && tab !== "wallet" ? (
+          <button onClick={() => { setTab("home"); setFlash(null); }} className="font-semibold">← {tab === "refresher" ? `${CREDENTIAL_LABELS[refType]} refresher` : SUB_TITLES[tab]}</button>
         ) : (
-          <div><p className="text-xs opacity-80">CareMatch</p><p className="font-semibold">Hi {w.name.split(" ")[0]}</p></div>
+          <>
+            <div><p className="text-xs opacity-80">CareMatch</p><p className="font-semibold">Hi {w.name.split(" ")[0]}</p></div>
+            <button onClick={() => setTab("alerts")} className="relative text-sm" aria-label={`Alerts, ${unreadCount(db, w.id)} unread`}>
+              🔔{unreadCount(db, w.id) > 0 && <span className="absolute -right-2 -top-1 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-ink">{unreadCount(db, w.id)}</span>}
+            </button>
+          </>
         )}
       </header>
       <main className="flex-1 space-y-4 p-4 pb-24">
@@ -241,12 +233,15 @@ function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
             {expiring.length > 0 && (
               <Card className="border-amber-200 bg-amber-50">
                 <Title>Expiring soon</Title>
-                {expiring.map((c) => (
-                  <div key={c.type} className="flex items-center justify-between gap-2 py-1 text-sm">
-                    <span><b>{CREDENTIAL_LABELS[c.type]}</b> expires in {daysUntil(c.expiresAt!, now)} days</span>
-                    <Btn className="px-2 py-1 text-xs" onClick={() => setFlash({ tone: "green", text: "Refresher requested. The RTO will confirm a session time by SMS." })}>Book refresher</Btn>
-                  </div>
-                ))}
+                {expiring.map((c) => {
+                  const booked = bookedRefresher(db, w.id, c.type);
+                  return (
+                    <div key={c.type} className="flex items-center justify-between gap-2 py-1 text-sm">
+                      <span><b>{CREDENTIAL_LABELS[c.type]}</b> expires in {daysUntil(c.expiresAt!, now)} days{booked && <span className="block text-xs text-emerald-800">Refresher booked {fmtDay(booked.s.startsAt)}</span>}</span>
+                      {RENEWABLE[c.type] ? <Btn className="whitespace-nowrap px-2 py-1 text-xs" onClick={() => openRefresher(c.type)}>{booked ? "View booking" : "Book refresher"}</Btn> : <button className="text-xs font-semibold text-brand-700" onClick={() => setTab("wallet")}>Renew →</button>}
+                    </div>
+                  );
+                })}
               </Card>
             )}
             {visa && (
@@ -301,7 +296,11 @@ function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
             )}
           </>
         )}
-        {tab === "wallet" && <Wallet w={w} now={now} goto={setTab} />}
+        {tab === "wallet" && <Wallet db={db} w={w} now={now} goto={setTab} openRefresher={openRefresher} />}
+        {tab === "alerts" && <WorkerAlerts db={db} update={update} w={w} />}
+        {tab === "refresher" && <RefresherFlow db={db} update={update} w={w} type={refType} />}
+        {tab === "profile" && <ProfileEdit update={update} w={w} />}
+        {tab === "reference" && <ReferenceRequest db={db} update={update} w={w} />}
         {tab === "interview" && <InterviewFlow db={db} update={update} w={w} />}
         {tab === "video" && <VideoFlow db={db} update={update} w={w} />}
       </main>
@@ -314,7 +313,9 @@ function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
   );
 }
 
-function Wallet({ w, now, goto }: { w: Worker; now: Date; goto: (t: WTab) => void }) {
+function Wallet({ db, w, now, goto, openRefresher }: { db: Db; w: Worker; now: Date; goto: (t: WTab) => void; openRefresher: (t: CredentialType) => void }) {
+  const refs = db.references.filter((r) => r.workerId === w.id);
+  const gotRef = refs.some((r) => r.status === "SUBMITTED");
   const types = (Object.keys(CREDENTIAL_LABELS) as (keyof typeof CREDENTIAL_LABELS)[]).filter(
     (t) => w.credentials.some((c) => c.type === t) || ["NDIS_SCREENING", "POLICE_CHECK", "FIRST_AID", "CPR", "CODE_OF_CONDUCT"].includes(t),
   );
@@ -323,7 +324,7 @@ function Wallet({ w, now, goto }: { w: Worker; now: Date; goto: (t: WTab) => voi
       <Title>Credential wallet</Title>
       <div className="space-y-2">
         {types.map((t) => {
-          const c = w.credentials.find((x) => x.type === t);
+          const c = w.credentials.filter((x) => x.type === t).sort((a, b) => +(b.expiresAt ?? 8.64e15) - +(a.expiresAt ?? 8.64e15))[0];
           const days = c?.expiresAt ? daysUntil(c.expiresAt, now) : null;
           const tone = !c ? "grey" : c.status === "PENDING" ? "blue" : c.status === "REJECTED" ? "red" : days !== null && days < 0 ? "red" : days !== null && days <= 60 ? "amber" : "green";
           const label = !c ? "Missing" : c.status === "PENDING" ? "Checking" : c.status === "REJECTED" ? "Rejected" : days !== null && days < 0 ? "Expired" : days !== null && days <= 60 ? `${days} days left` : "Verified";
@@ -332,6 +333,7 @@ function Wallet({ w, now, goto }: { w: Worker; now: Date; goto: (t: WTab) => voi
               <div>
                 <p className="text-sm font-medium">{CREDENTIAL_LABELS[t]}</p>
                 <p className="text-xs text-zinc-500">{c?.number ? `${c.number} · ` : ""}{c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : c?.status === "VERIFIED" ? "No expiry" : "Upload to get started"}{c?.verifiedBy ? ` · ${c.verifiedBy}` : ""}</p>
+                {RENEWABLE[t] && (tone === "amber" || tone === "red" || !c) && <button className="text-xs font-semibold text-brand-700" onClick={() => openRefresher(t)}>{bookedRefresher(db, w.id, t) ? `Refresher booked ${fmtDay(bookedRefresher(db, w.id, t)!.s.startsAt)}` : "Book a course with the RTO →"}</button>}
               </div>
               <Pill tone={tone}>{label}</Pill>
             </Card>
@@ -342,13 +344,20 @@ function Wallet({ w, now, goto }: { w: Worker; now: Date; goto: (t: WTab) => voi
       <Card className="space-y-2 text-sm">
         <button className="flex w-full justify-between" onClick={() => goto("interview")}><span>AI screening interview</span><Pill tone={w.interviewDone ? "green" : "grey"}>{w.interviewDone ? "Done" : "To do"}</Pill></button>
         <button className="flex w-full justify-between" onClick={() => goto("video")}><span>Video intro</span><Pill tone={w.videoIntroDone ? "green" : "grey"}>{w.videoIntroDone ? "Recorded" : "To do"}</Pill></button>
+        <button className="flex w-full justify-between" onClick={() => goto("reference")}><span>Placement reference</span><Pill tone={gotRef ? "green" : refs.length ? "blue" : "grey"}>{gotRef ? "Received" : refs.length ? "Requested" : "Ask your supervisor"}</Pill></button>
       </Card>
       <Title>Trainer-verified skills</Title>
       <Card>
         {w.badges.length === 0 ? <p className="text-sm text-zinc-600">Your trainers add badges as they sign off practical skills.</p> : (
-          <ul className="space-y-1 text-sm">{w.badges.map((b) => <li key={b.id}>🏅 <b>{b.label}</b> <span className="text-zinc-500">· {b.trainerName}, {fmtDay(b.verifiedAt)}</span></li>)}</ul>
+          <ul className="space-y-2 text-sm">{w.badges.filter((b) => !b.revokedAt).map((b) => <li key={b.id}>🏅 <b>{b.label}</b> <span className="text-zinc-500">· {b.trainerName}, {fmtDay(b.verifiedAt)}</span>{b.evidence && <span className="block text-xs text-zinc-500">{b.evidence}</span>}</li>)}</ul>
         )}
       </Card>
+      <button className="block w-full text-left" onClick={() => goto("profile")}>
+        <Card className="text-sm">
+          <p className="flex justify-between font-medium"><span>Languages and cultural knowledge</span><span className="text-brand-700">Edit →</span></p>
+          <p className="text-xs text-zinc-500">{w.languages.join(", ") || "Not added"}{w.culturalKnowledge.length > 0 && ` · ${w.culturalKnowledge.map((k) => CULTURE_TAGS[k] ?? k).join(", ")}`}</p>
+        </Card>
+      </button>
     </>
   );
 }
@@ -486,7 +495,7 @@ function VideoFlow({ db, update, w }: { db: Db; update: Ctx["update"]; w: Worker
 function FacilityApp(ctx: Ctx & { facilityId: string }) {
   const { db, facilityId } = ctx;
   const f = db.facilities.find((x) => x.id === facilityId)!;
-  const [view, setView] = useState<{ v: "list" } | { v: "new" } | { v: "shift"; id: string }>({ v: "list" });
+  const [view, setView] = useState<{ v: "list" } | { v: "new" } | { v: "residents" } | { v: "shift"; id: string }>({ v: "list" });
   return (
     <div>
       <header className="border-b border-black/5 bg-white">
@@ -495,6 +504,7 @@ function FacilityApp(ctx: Ctx & { facilityId: string }) {
           <nav className="flex gap-1">
             <button onClick={() => setView({ v: "list" })} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100">Shifts</button>
             <button onClick={() => setView({ v: "new" })} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100">Post a shift</button>
+            <button onClick={() => setView({ v: "residents" })} className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100">Residents</button>
           </nav>
         </div>
       </header>
@@ -502,6 +512,7 @@ function FacilityApp(ctx: Ctx & { facilityId: string }) {
         {view.v === "list" && <ShiftList {...ctx} open={(id) => setView({ v: "shift", id })} post={() => setView({ v: "new" })} />}
         {view.v === "new" && <PostShift {...ctx} done={(id) => setView({ v: "shift", id })} />}
         {view.v === "shift" && <ShiftDetail {...ctx} shiftId={view.id} />}
+        {view.v === "residents" && <FacilityResidents db={ctx.db} update={ctx.update} facilityId={facilityId} />}
       </main>
     </div>
   );
@@ -575,7 +586,7 @@ function PostShift({ db, update, facilityId, done }: Ctx & { facilityId: string;
             <label key={k} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.skills.includes(k)} onChange={(e) => setForm({ ...form, skills: e.target.checked ? [...form.skills, k] : form.skills.filter((x) => x !== k) })} />{v}</label>
           ))}</div>
         </fieldset>
-        <label className="text-sm font-medium">Preferred language (optional)<select id="language" className={field} value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}><option value="">No preference</option>{["Arabic", "Cantonese", "Greek", "Hindi", "Korean", "Mandarin", "Punjabi", "Tagalog", "Vietnamese"].map((l) => <option key={l}>{l}</option>)}</select><span className="mt-1 block text-xs font-normal text-zinc-500">Ranks speakers higher. Never filters anyone out.</span></label>
+        <label className="text-sm font-medium">Preferred language (optional)<select id="language" className={field} value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}><option value="">No preference</option>{LANGUAGES.map((l) => <option key={l}>{l}</option>)}</select><span className="mt-1 block text-xs font-normal text-zinc-500">Ranks speakers higher. Never filters anyone out.</span></label>
         <label className="text-sm font-medium">Base hourly rate ($)<input id="rate" type="number" step="0.01" className={field} value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value })} /></label>
         <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><input type="checkbox" checked={form.children} onChange={(e) => setForm({ ...form, children: e.target.checked })} />Involves working with children (requires a WWCC)</label>
         <div className="sm:col-span-2"><Btn type="submit">Post and see matches</Btn></div>
@@ -653,19 +664,24 @@ function ShiftDetail({ db, update, facilityId, shiftId }: Ctx & { facilityId: st
                 const v = [...db.videos].reverse().find((x) => x.workerId === w.id && x.status === "SCORED");
                 const ir = it?.result as InterviewResult | undefined;
                 const vr = v?.result as VideoResult | undefined;
+                const ref = [...db.references].filter((r) => r.workerId === w.id && r.status === "SUBMITTED").sort((a, b) => +(b.submittedAt ?? 0) - +(a.submittedAt ?? 0))[0];
+                const hasBadges = w.badges.some((b) => !b.revokedAt);
+                const parts = [ir && "Interview summary", vr && "video intro", ref && "placement reference", hasBadges && "skill sign-offs"].filter(Boolean) as string[];
                 return (
                   <li key={m.workerId} className="flex flex-wrap items-start justify-between gap-3 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{i + 1}. {m.name} {fav(w.id) && "★"}</p>
                       <p className="text-sm text-brand-700">{m.reasons.join(" · ")}</p>
                       <p className="mt-1 text-xs text-zinc-500">{w.suburb}{w.languages.length > 1 ? ` · Speaks ${w.languages.filter((l) => l !== "English").join(", ")}` : ""}</p>
-                      {(ir || vr) ? (
+                      {parts.length ? (
                         <details className="mt-2 rounded-lg bg-zinc-50 p-2 text-sm">
-                          <summary className="cursor-pointer text-xs font-semibold text-zinc-600">Interview summary and video intro</summary>
+                          <summary className="cursor-pointer text-xs font-semibold text-zinc-600">{parts.map((p, i) => (i === 0 ? p : i === parts.length - 1 ? ` and ${p}` : `, ${p}`)).join("")}</summary>
+                          {ref && <ReferenceBlock r={ref} />}
+                          <BadgeBlock w={w} />
                           {ir && <div className="mt-2"><p>{ir.summary}</p><div className="mt-1 flex flex-wrap gap-1">{ir.tags.map((t) => <Pill key={t} tone="blue">{TAG_LABELS[t] ?? t}</Pill>)}</div></div>}
                           {vr && <div className="mt-3"><p className="text-xs text-zinc-500">Video: &ldquo;{v!.promptText}&rdquo;</p><p className="mt-1">{vr.summary}</p><div className="mt-1 flex flex-wrap gap-1">{vr.tags.map((t) => <Pill key={t}>{VIDEO_TAG_LABELS[t] ?? t}</Pill>)}</div><p className="mt-1 text-xs text-zinc-400">AI summarised the words only. Watch the clip to judge for yourself.</p></div>}
                         </details>
-                      ) : <p className="mt-1 text-xs text-zinc-400">Interview and video intro not done yet</p>}
+                      ) : <p className="mt-1 text-xs text-zinc-400">Interview, video intro and reference not done yet</p>}
                     </div>
                     <div className="flex items-center gap-2">
                       <Pill tone="green">{m.score}% fit</Pill>
@@ -689,7 +705,28 @@ function ShiftDetail({ db, update, facilityId, shiftId }: Ctx & { facilityId: st
 }
 
 // ---------- RTO ----------
-function RtoConsole({ db }: Ctx) {
+function RtoConsole(ctx: Ctx) {
+  const [tab, setTab] = useState<"pipeline" | "badges" | "references" | "refreshers">("pipeline");
+  const nav = [["pipeline", "Pipeline"], ["badges", "Badges"], ["references", "References"], ["refreshers", "Refreshers and alerts"]] as const;
+  return (
+    <div>
+      <header className="border-b border-black/5 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-6 px-4 py-3">
+          <div><p className="text-xs font-semibold text-brand-600">CareMatch · RTO console</p><p className="font-semibold">Western Sydney campus</p></div>
+          <nav className="flex flex-wrap gap-1">{nav.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 ${tab === k ? "bg-zinc-100 text-ink" : "text-zinc-600"}`}>{l}</button>)}</nav>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+        {tab === "pipeline" && <RtoPipeline {...ctx} />}
+        {tab === "badges" && <RtoBadges db={ctx.db} update={ctx.update} />}
+        {tab === "references" && <RtoReferences db={ctx.db} update={ctx.update} openSupervisor={(refId) => ctx.go({ kind: "supervisor", refId })} />}
+        {tab === "refreshers" && <RtoRefreshers db={ctx.db} update={ctx.update} />}
+      </main>
+    </div>
+  );
+}
+
+function RtoPipeline({ db }: Ctx) {
   const now = new Date();
   const rows = db.workers.map((w) => {
     const mw = toMatchWorker(db, w, null, now);
@@ -701,9 +738,7 @@ function RtoConsole({ db }: Ctx) {
   const grads = rows.filter((r) => r.w.graduatedAt);
   const needsReview = db.interviews.filter((i) => i.band === "NEEDS_CONVERSATION").length;
   return (
-    <div>
-      <header className="border-b border-black/5 bg-white"><div className="mx-auto max-w-6xl px-4 py-3"><p className="text-xs font-semibold text-brand-600">CareMatch · RTO console</p><p className="font-semibold">Western Sydney campus</p></div></header>
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+    <>
         <div className="grid gap-4 sm:grid-cols-4">
           <Card><p className="text-sm text-zinc-500">Students and graduates</p><p className="text-2xl font-bold">{rows.length}</p></Card>
           <Card><p className="text-sm text-zinc-500">Shift fill rate</p><p className="text-2xl font-bold">{posted ? Math.round((filled / posted) * 100) : 0}%</p><p className="text-xs text-zinc-400">Pilot target 70%</p></Card>
@@ -731,8 +766,7 @@ function RtoConsole({ db }: Ctx) {
             </table>
           </div>
         </Card>
-      </main>
-    </div>
+    </>
   );
 }
 

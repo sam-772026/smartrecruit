@@ -281,8 +281,13 @@ export function readiness(
   return items;
 }
 
-/** Credentials expiring within the window, for 60/30/7 day reminders. */
-export function expiringSoon(creds: CredentialLike[], now: Date, days = 60): CredentialLike[] {
+/**
+ * Credentials expiring within the window, for 60/30/7 day reminders. A credential that has already
+ * been renewed (a later verified one of the same type exists) is left out.
+ */
+export function expiringSoon<T extends CredentialLike>(creds: T[], now: Date, days = 60): T[] {
   const limit = now.getTime() + days * 86_400_000;
-  return creds.filter((c) => c.status === "VERIFIED" && c.expiresAt && c.expiresAt.getTime() >= now.getTime() && c.expiresAt.getTime() <= limit);
+  const renewed = (c: T) =>
+    creds.some((o) => o !== c && o.type === c.type && o.status === "VERIFIED" && (!o.expiresAt || o.expiresAt.getTime() > c.expiresAt!.getTime()));
+  return creds.filter((c) => c.status === "VERIFIED" && c.expiresAt && c.expiresAt.getTime() >= now.getTime() && c.expiresAt.getTime() <= limit && !renewed(c));
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { alertStage, dueAlerts, refresherBlocker, renewedExpiry, type AlertCredential, type SessionLike } from "./alerts";
 import { checkBadge, unitForSkill } from "./badges";
+import { expiringSoon } from "./compliance";
 import { languageAndCulture, scoreWorker, type MatchShift, type MatchWorker } from "./matching";
 import { ReferenceForm, averageRating, linkState, referenceReasons } from "./references";
 
@@ -49,6 +50,14 @@ describe("expiry alerts", () => {
     const lapsed = dueAlerts([cred("c1", inDays(-1))], NOW, new Set(), booked);
     expect(lapsed[0].stage).toBe(0);
     expect(lapsed[0].title).toBe("CPR has expired");
+  });
+});
+
+describe("expiring soon", () => {
+  it("drops a credential once it has been renewed", () => {
+    const old = { type: "CPR" as const, status: "VERIFIED" as const, expiresAt: inDays(9) };
+    expect(expiringSoon([old], NOW)).toEqual([old]);
+    expect(expiringSoon([old, { ...old, expiresAt: inDays(370) }], NOW)).toEqual([]);
   });
 });
 
