@@ -86,13 +86,16 @@ export interface CheckInput {
   expiresAt: Date | null;
 }
 
+/** Lower-cases a label for use mid-sentence, keeping acronyms (NDIS, AHPRA) and proper names (Working With Children Check). */
+const midSentence = (s: string) => (/^[A-Z]{2}|^\S+ [A-Z]/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
+
 /** Problems with what the worker or reviewer entered. */
 export function validateCheck(type: CredentialType, input: CheckInput, now: Date): string[] {
   const rule = CHECK_RULES[type];
   const errors: string[] = [];
   const n = input.number.trim();
-  if (!n) errors.push(`Enter the ${rule.numberLabel.toLowerCase()}.`);
-  else if (rule.numberPattern && !rule.numberPattern.test(n)) errors.push(`That doesn't look like a ${rule.numberLabel.toLowerCase()}. ${rule.numberHint}.`);
+  if (!n) errors.push(`Enter the ${midSentence(rule.numberLabel)}.`);
+  else if (rule.numberPattern && !rule.numberPattern.test(n)) errors.push(`That doesn't look like a ${midSentence(rule.numberLabel)}. ${rule.numberHint}.`);
   if (rule.needsExpiry) {
     if (!input.expiresAt || Number.isNaN(input.expiresAt.getTime())) errors.push("Enter the expiry date.");
     else if (input.expiresAt <= now) errors.push("That date has already passed. Renew it first, then add the new one.");

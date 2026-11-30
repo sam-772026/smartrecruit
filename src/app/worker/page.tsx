@@ -263,7 +263,7 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                         <p className="text-sm font-medium">{CREDENTIAL_LABELS[t]}</p>
                         <p className="text-xs text-zinc-500">
                           {c?.number ? `${c.number} · ` : ""}
-                          {c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : c?.status === "VERIFIED" ? "No expiry" : "Not added yet"}
+                          {c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : !c ? "Not added yet" : c.status === "VERIFIED" ? "No expiry" : c.status === "PENDING" ? "Sent for checking" : "Not accepted"}
                           {c?.verifiedBy ? ` · ${c.verifiedBy}` : ""}
                         </p>
                         {c?.status === "REJECTED" && c.reviewNote && <p className="text-xs text-amber-800">{c.reviewNote}</p>}
