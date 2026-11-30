@@ -114,6 +114,7 @@ video. Clips are visible to the worker, RTO staff and ops reviewers (`/api/inter
 scoring, the worker can delete their recordings; the transcripts stay as their answers. Captions are stand-ins until
 Amazon Transcribe is connected in milestone 5.
 
+<<<<<<< HEAD
 ## Staff hiring: custom role interviews (`src/lib/hiring/`, `/rto/hiring`, `/apply/[token]`)
 
 For the RTO's own job openings, such as an office administrator. Not part of the worker flow.
@@ -134,3 +135,18 @@ For the RTO's own job openings, such as an office administrator. Not part of the
   aid; staff record the decision. Clip views and candidate views are audit-logged.
 - Retention: answers and recordings are deleted `retainDays` (default 180) after submitting. Schedule
   `POST /api/cron/purge-candidates` daily with `Authorization: Bearer $CRON_SECRET`.
+=======
+## Upskill nudges: free and paid courses
+
+Workers see suggested courses on a Training card on the home screen and at `/worker/courses`. Suggestions come from credentials that are expiring or lapsed, then from skills that open shifts ask for and the worker doesn't have yet (`src/lib/upskill.ts`).
+
+Training is free for active workers. "Active" means completed shifts in a rolling window:
+
+| Tier | Default | What's free |
+| --- | --- | --- |
+| Active | 1+ shifts in 30 days | Core refreshers (CPR, first aid, manual handling, infection control) |
+| Regular | 4+ shifts | Refreshers and every CPD module |
+| Core team | 10+ shifts | As above, plus a discount (default 20%) on accredited units |
+
+The window, thresholds and discount are set by RTO staff at `/rto/courses`, with each change audited. Free places are taken straight away. Paid places are requests: nothing is charged in the app, and the campus confirms the place after taking payment its usual way. Check any accredited-unit discount against the RTO's fee and marketing policies, because the Standards for RTOs restrict inducements to enrol in accredited training.
+>>>>>>> origin/main

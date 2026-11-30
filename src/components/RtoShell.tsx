@@ -5,6 +5,7 @@ export const RTO_NAV: [string, string][] = [
   ["/rto/badges", "Badges"],
   ["/rto/references", "References"],
   ["/rto/refreshers", "Refreshers and alerts"],
+  ["/rto/courses", "Courses"],
   ["/rto/import", "Import"],
   ["/rto/outcomes", "Outcomes"],
   ["/rto/hiring", "Staff hiring"],
