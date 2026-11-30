@@ -477,3 +477,83 @@ model UpskillSettings {
   updatedAt        DateTime @updatedAt
   updatedBy        String?
 }
+
+// ---------- Staff hiring: custom role interviews ----------
+// The RTO's own hiring (e.g. an office administrator). Candidates are not workers: they get a
+// private link, answer the role's questions by typing or video, and only the words are scored.
+// AI scores are a suggestion; RTO staff make every decision.
+
+enum HiringRoleStatus {
+  OPEN
+  CLOSED
+}
+
+enum CandidateStatus {
+  INVITED // link issued, not opened
+  STARTED // agreed to the notice and answering
+  SUBMITTED // answers in, scoring
+  SCORED
+  NEEDS_HUMAN // AI couldn't score; staff read the answers themselves
+}
+
+model HiringRole {
+  id           String           @id @default(cuid())
+  title        String
+  intro        String // shown to candidates before they start
+  contactEmail String // where candidates ask for adjustments or another format
+  questions    Json // RoleQuestion[]: {id, text, lookFor[]}
+  criteria     Json // Criterion[]: {id, name, description, weight 1-3}
+  status       HiringRoleStatus @default(OPEN)
+  linkDays     Int              @default(14)
+  retainDays   Int              @default(180) // candidate answers are deleted this long after submitting
+  allowVideo   Boolean          @default(true)
+  createdBy    String
+  createdAt    DateTime         @default(now())
+  candidates   RoleCandidate[]
+}
+
+model RoleCandidate {
+  id           String           @id @default(cuid())
+  roleId       String
+  role         HiringRole       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  name         String
+  email        String
+  tokenHash    String?          @unique // only the hash of the candidate's link is stored
+  linkIssuedAt DateTime?
+  expiresAt    DateTime?
+  status       CandidateStatus  @default(INVITED)
+  consentAt    DateTime?
+  answers      Json             @default("[]") // [{questionId, answer, clipId?}]
+  result       Json? // RoleResult from the scorer
+  score        Int?
+  band         String? // STRONG | CONSIDER | LOWER | CHECK
+  provider     String?
+  submittedAt  DateTime?
+  scoredAt     DateTime?
+  decision     String? // NEXT_ROUND | NOT_PROGRESSING
+  decidedBy    String?
+  decidedAt    DateTime?
+  staffNote    String?
+  invitedBy    String
+  createdAt    DateTime         @default(now())
+  deleteAfter  DateTime?
+  clips        RoleAnswerClip[]
+
+  @@index([roleId, status])
+}
+
+// A spoken answer. Only the transcript, checked and corrected by the candidate, is scored.
+model RoleAnswerClip {
+  id          String        @id @default(cuid())
+  candidateId String
+  candidate   RoleCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  questionId  String
+  filePath    String? // relative to VIDEO_DIR; null after deletion
+  mimeType    String?
+  durationSec Int?
+  transcript  String?
+  createdAt   DateTime      @default(now())
+  deletedAt   DateTime?
+
+  @@index([candidateId])
+}
