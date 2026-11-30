@@ -25,6 +25,7 @@ import {
 } from "./m3";
 import { AddCheck, OpsConsole, RtoImportTabs, RtoOutcomes, addableFor, openTask, queueSize } from "./m4";
 import { reviewReason } from "../src/lib/ai/rubric";
+import { RtoCourses, TrainingNudge, WorkerCourses } from "./m5";
 
 type Who = { kind: "home" } | { kind: "worker"; id: string } | { kind: "facility"; id: string } | { kind: "rto" } | { kind: "ops" } | { kind: "supervisor"; refId: string };
 type Ctx = { db: Db; update: (fn: (d: Db) => void) => void; go: (w: Who) => void };
@@ -116,8 +117,8 @@ function Home({ db, go }: Ctx) {
 }
 
 // ---------- Worker ----------
-type WTab = "home" | "shifts" | "wallet" | "interview" | "video" | "alerts" | "refresher" | "profile" | "reference" | "check";
-const SUB_TITLES: Partial<Record<WTab, string>> = { interview: "Screening interview", video: "Video intro", alerts: "Alerts", profile: "Languages and cultural knowledge", reference: "Placement reference" };
+type WTab = "home" | "shifts" | "wallet" | "interview" | "video" | "alerts" | "refresher" | "profile" | "reference" | "check" | "courses";
+const SUB_TITLES: Partial<Record<WTab, string>> = { interview: "Screening interview", video: "Video intro", alerts: "Alerts", profile: "Languages and cultural knowledge", reference: "Placement reference", courses: "Courses" };
 
 function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
   const [tab, setTab] = useState<WTab>("home");
@@ -265,6 +266,7 @@ function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
                 )}
               </Card>
             )}
+            <TrainingNudge db={db} w={w} open={() => setTab("courses")} />
             {offers.length > 0 && (
               <section className="space-y-3">
                 <Title>Shift offers for you</Title>
@@ -306,6 +308,7 @@ function WorkerApp({ db, update, workerId }: Ctx & { workerId: string }) {
           </>
         )}
         {tab === "wallet" && <Wallet db={db} w={w} now={now} goto={setTab} openRefresher={openRefresher} openCheck={openCheck} />}
+        {tab === "courses" && <WorkerCourses db={db} update={update} w={w} openRefresher={openRefresher} />}
         {tab === "check" && <AddCheck update={update} w={w} type={checkType} done={() => setTab("wallet")} />}
         {tab === "alerts" && <WorkerAlerts db={db} update={update} w={w} />}
         {tab === "refresher" && <RefresherFlow db={db} update={update} w={w} type={refType} />}
@@ -741,8 +744,8 @@ function ShiftDetail({ db, update, facilityId, shiftId }: Ctx & { facilityId: st
 
 // ---------- RTO ----------
 function RtoConsole(ctx: Ctx) {
-  const [tab, setTab] = useState<"pipeline" | "badges" | "references" | "refreshers" | "import" | "outcomes">("pipeline");
-  const nav = [["pipeline", "Pipeline"], ["badges", "Badges"], ["references", "References"], ["refreshers", "Refreshers and alerts"], ["import", "Import"], ["outcomes", "Outcomes"]] as const;
+  const [tab, setTab] = useState<"pipeline" | "badges" | "references" | "refreshers" | "courses" | "import" | "outcomes">("pipeline");
+  const nav = [["pipeline", "Pipeline"], ["badges", "Badges"], ["references", "References"], ["refreshers", "Refreshers and alerts"], ["courses", "Courses"], ["import", "Import"], ["outcomes", "Outcomes"]] as const;
   return (
     <div>
       <header className="border-b border-black/5 bg-white">
@@ -756,6 +759,7 @@ function RtoConsole(ctx: Ctx) {
         {tab === "badges" && <RtoBadges db={ctx.db} update={ctx.update} />}
         {tab === "references" && <RtoReferences db={ctx.db} update={ctx.update} openSupervisor={(refId) => ctx.go({ kind: "supervisor", refId })} />}
         {tab === "refreshers" && <RtoRefreshers db={ctx.db} update={ctx.update} />}
+        {tab === "courses" && <RtoCourses db={ctx.db} update={ctx.update} />}
         {tab === "import" && <RtoImportTabs db={ctx.db} update={ctx.update} />}
         {tab === "outcomes" && <RtoOutcomes db={ctx.db} />}
       </main>

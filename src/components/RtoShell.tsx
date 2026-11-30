@@ -6,6 +6,7 @@ export const RTO_NAV: NavItem[] = [
   { href: "/rto/badges", label: "Skill sign-offs", icon: "award", section: "Quality" },
   { href: "/rto/references", label: "References", icon: "message", section: "Quality" },
   { href: "/rto/refreshers", label: "Renewals and alerts", icon: "refresh", section: "Quality" },
+  { href: "/rto/courses", label: "Courses", icon: "book", section: "Quality" },
   { href: "/rto/outcomes", label: "Outcomes", icon: "chart", section: "Reports" },
 ];
 

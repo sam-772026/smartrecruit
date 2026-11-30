@@ -115,6 +115,7 @@ model Worker {
   refresherBookings RefresherBooking[]
   reviewTasks       ReviewTask[]
   answerClips       AnswerClip[]
+  courseEnrolments  CourseEnrolment[]
 }
 
 model Credential {
@@ -420,4 +421,59 @@ model ReviewTask {
 
   @@index([status, dueAt])
   @@index([kind, subjectId])
+}
+
+enum CourseKind {
+  REFRESHER // short top-up the RTO runs, e.g. CPR, first aid, manual handling
+  CPD // non-accredited online module
+  ACCREDITED // unit or qualification on the training package
+}
+
+// Training the RTO offers through CareMatch. Prices are full prices; what a worker pays depends on their tier.
+model Course {
+  id             String            @id @default(cuid())
+  title          String
+  kind           CourseKind
+  unitCode       String? // e.g. HLTAID009, CHCAGE011
+  credentialType CredentialType? // the credential it renews, if any
+  skill          String? // the skill tag it builds (SKILL_LABELS)
+  priceCents     Int
+  durationLabel  String // "4 hours", "1 day", "45 min online"
+  description    String
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  enrolments     CourseEnrolment[]
+}
+
+enum EnrolmentStatus {
+  ENROLLED // free place taken
+  REQUESTED // paid place requested; the RTO follows up on payment
+  COMPLETED
+  CANCELLED
+}
+
+model CourseEnrolment {
+  id         String          @id @default(cuid())
+  courseId   String
+  course     Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  workerId   String
+  worker     Worker          @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  status     EnrolmentStatus
+  priceCents Int // what the worker was quoted when they enrolled
+  tier       Int // their tier at the time
+  createdAt  DateTime        @default(now())
+
+  @@index([workerId])
+}
+
+// One row ("default"). Thresholds for free training, editable in the RTO console.
+model UpskillSettings {
+  id               String   @id @default("default")
+  windowDays       Int      @default(30)
+  tier1Shifts      Int      @default(1) // core refreshers free
+  tier2Shifts      Int      @default(4) // full CPD library free
+  tier3Shifts      Int      @default(10) // discount on accredited courses
+  tier3DiscountPct Int      @default(20)
+  updatedAt        DateTime @updatedAt
+  updatedBy        String?
 }

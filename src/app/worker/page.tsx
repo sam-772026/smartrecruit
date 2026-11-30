@@ -18,6 +18,8 @@ import { CULTURE_TAGS, SKILL_LABELS, scoreWorker } from "@/lib/matching";
 import { RENEWABLE } from "@/lib/alerts";
 import { WORKER_ADDABLE } from "@/lib/integrations/checks";
 import { daysUntil, fmtDay, fmtShift } from "@/lib/time";
+import { workerUpskill } from "@/lib/upskill-store";
+import { TIER_NAMES } from "@/lib/upskill";
 import { Button, Card, ConfirmSubmit, LinkButton, Notice, Pill, Progress, SectionTitle, buttonClass } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { acceptShift, declineShift, signOut } from "../actions";
@@ -51,6 +53,8 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
     db.refresherBooking.findMany({ where: { workerId: worker.id, status: "BOOKED", session: { startsAt: { gt: now } } }, include: { session: true } }),
     db.placementReference.findMany({ where: { workerId: worker.id }, select: { status: true } }),
   ]);
+  const upskill = tab === "home" ? await workerUpskill(worker.id, now) : null;
+  const topCourse = upskill?.recs[0];
   const refresherFor = (type: string) => refreshers.find((b) => b.session.credentialType === type);
 
   const feed = openShifts.map((s) => {
@@ -232,6 +236,25 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                       {Math.max(0, Math.round(STUDENT_VISA_FORTNIGHT_CAP_HOURS - visa.used))} h left in the fortnight from {fmtDay(visa.from)}. We won&apos;t let you book a shift that takes you over.
                     </p>
                   </>
+                )}
+              </Card>
+            )}
+
+            {upskill && (
+              <Card>
+                <SectionTitle action={<Link href="/worker/courses" className="text-[13px] font-medium text-accent-ink">All courses</Link>}>Training</SectionTitle>
+                <p className="text-sm">
+                  <b className="font-semibold">{TIER_NAMES[upskill.tier]}</b> · {upskill.shifts} shift{upskill.shifts === 1 ? "" : "s"} in {upskill.settings.windowDays} days
+                  {upskill.next && <span className="text-muted"> · {upskill.next.needed} more for {TIER_NAMES[upskill.next.tier]}</span>}
+                </p>
+                {topCourse && (
+                  <Link href="/worker/courses" className="mt-3 flex items-center justify-between gap-3 rounded-control bg-accent-soft px-3 py-2.5 text-sm hover:bg-surface">
+                    <span className="min-w-0">
+                      <span className="block text-xs text-accent-ink">{topCourse.reason}</span>
+                      <span className="font-medium">{topCourse.course.title}</span>
+                    </span>
+                    <Pill tone={upskill.price(topCourse.course).cents === 0 ? "green" : "grey"}>{upskill.price(topCourse.course).label}</Pill>
+                  </Link>
                 )}
               </Card>
             )}
