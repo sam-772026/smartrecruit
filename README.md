@@ -57,3 +57,14 @@ Sign-in is a demo persona picker for now. It is replaced by one-time codes (work
 3. Badges admin, placement reference, expiry alerts with renewal booking, ops review queue, outcomes report
 4. Student management system import; NDIS, AHPRA and VEVO checks
 5. Deploy to AWS Sydney, real sign-in, security hardening
+
+## Clickable demo
+
+`demo/` is an in-browser version of the app for showing people without a server. It runs the same compliance,
+matching and stand-in scoring code from `src/lib`, with the database replaced by a snapshot of the seed data
+(dates move forward so it always looks current) and changes kept in the viewer's browser.
+
+```bash
+npm run db:reset && npm run demo:data   # refresh demo/data.json from the seed
+npm run demo:build                      # writes demo/dist/carematch-demo.html (one self-contained page)
+```
