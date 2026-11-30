@@ -106,6 +106,8 @@ model Worker {
   badges          Badge[]
   bookings        Booking[]
   favouritedBy    Favourite[]
+  interviews      Interview[]
+  videoIntros     VideoIntro[]
 }
 
 model Credential {
@@ -196,4 +198,52 @@ model AuditEvent {
   action    String
   subject   String
   detail    Json?
+}
+
+enum InterviewStatus {
+  IN_PROGRESS
+  COMPLETED
+  NEEDS_HUMAN // AI could not score; a person will
+}
+
+// Written scenario interview. Same questions for every worker in a role.
+model Interview {
+  id           String          @id @default(cuid())
+  workerId     String
+  worker       Worker          @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  role         Role
+  status       InterviewStatus @default(IN_PROGRESS)
+  answers      Json            @default("[]") // [{questionId, answer}]
+  result       Json?           // InterviewResult from the scorer
+  score        Int?
+  band         String?         // STRONG | READY | NEEDS_CONVERSATION
+  reviewReason String?         // why ops should look at it; null = no review needed
+  reviewedBy   String?
+  provider     String?
+  createdAt    DateTime        @default(now())
+  completedAt  DateTime?
+
+  @@index([workerId, status])
+}
+
+// 60 to 120 second video intro. Only the transcript is ever scored.
+model VideoIntro {
+  id          String    @id @default(cuid())
+  workerId    String
+  worker      Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  promptKey   String
+  promptText  String
+  filePath    String?   // relative to VIDEO_DIR; null for sample data or after deletion
+  mimeType    String?
+  durationSec Int?
+  transcript  String?
+  result      Json?     // VideoResult
+  status      String    @default("DRAFT") // DRAFT | SCORED | NEEDS_HUMAN
+  provider    String?
+  consentAt   DateTime
+  createdAt   DateTime  @default(now())
+  // Retention: delete 12 months after the worker's last activity (job in milestone 5).
+  deleteAfter DateTime?
+
+  @@index([workerId])
 }

@@ -6,6 +6,8 @@ import { CREDENTIAL_LABELS, ROLE_LABELS, SETTING_LABELS, isValidFor, requiredCre
 import { SKILL_LABELS, shortlist } from "@/lib/matching";
 import { fmtDay, fmtShift } from "@/lib/time";
 import { Button, Card, Pill, SectionTitle } from "@/components/ui";
+import type { InterviewResult, VideoResult } from "@/lib/ai/rubric";
+import { TAG_LABELS, VIDEO_TAG_LABELS } from "@/lib/ai/rubric";
 import { offerShift, toggleFavourite, withdrawOffer } from "../../../actions";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +35,15 @@ export default async function ShiftDetail({ params, searchParams }: { params: Pr
   );
   const favIds = new Set((await db.favourite.findMany({ where: { facilityId: s.id } })).map((f) => f.workerId));
   const byId = new Map(all.map((w) => [w.id, w]));
+  const ids = matches.map((m) => m.workerId);
+  const [interviews, videos] = await Promise.all([
+    db.interview.findMany({ where: { workerId: { in: ids }, status: "COMPLETED" }, orderBy: { completedAt: "desc" } }),
+    db.videoIntro.findMany({ where: { workerId: { in: ids }, status: "SCORED" }, orderBy: { createdAt: "desc" } }),
+  ]);
+  const interviewBy = new Map<string, InterviewResult>();
+  for (const it of interviews) if (!interviewBy.has(it.workerId) && it.result) interviewBy.set(it.workerId, it.result as InterviewResult);
+  const videoBy = new Map<string, (typeof videos)[number]>();
+  for (const v of videos) if (!videoBy.has(v.workerId)) videoBy.set(v.workerId, v);
   const required = requiredCredentials(ms, "CITIZEN");
   // Summarise blockers without naming anyone.
   const counts = new Map<string, number>();
@@ -119,9 +130,10 @@ export default async function ShiftDetail({ params, searchParams }: { params: Pr
                       </p>
                       <p className="text-sm text-brand-700">{m.reasons.join(" · ")}</p>
                       <p className="mt-1 text-xs text-zinc-500">
-                        {w.suburb} · {w.interviewDone ? "AI interview done" : "Interview pending"} · {w.videoIntroDone ? "Video intro available" : "No video yet"}
+                        {w.suburb}
                         {w.languages.length > 1 ? ` · Speaks ${w.languages.filter((l) => l !== "English").join(", ")}` : ""}
                       </p>
+                      <ScreeningPanel interview={interviewBy.get(m.workerId)} video={videoBy.get(m.workerId)} />
                     </div>
                     <div className="flex items-center gap-2">
                       <Pill tone="green">{m.score}% fit</Pill>
@@ -157,5 +169,50 @@ export default async function ShiftDetail({ params, searchParams }: { params: Pr
         </Card>
       </div>
     </div>
+  );
+}
+
+function ScreeningPanel({ interview, video }: { interview?: InterviewResult; video?: { id: string; filePath: string | null; promptText: string; result: unknown } }) {
+  if (!interview && !video) return <p className="mt-1 text-xs text-zinc-400">Interview and video intro not done yet</p>;
+  const vr = video?.result as VideoResult | undefined;
+  return (
+    <details className="mt-2 rounded-lg bg-zinc-50 p-2 text-sm">
+      <summary className="cursor-pointer text-xs font-semibold text-zinc-600">
+        {interview ? "Interview summary" : ""}
+        {interview && video ? " and " : ""}
+        {video ? "video intro" : ""}
+      </summary>
+      {interview && (
+        <div className="mt-2">
+          <p>{interview.summary}</p>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {interview.tags.map((t) => (
+              <Pill key={t} tone="blue">
+                {TAG_LABELS[t] ?? t}
+              </Pill>
+            ))}
+          </div>
+        </div>
+      )}
+      {video && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-[220px_1fr]">
+          {video.filePath ? (
+            <video src={`/api/video/${video.id}`} controls playsInline preload="none" className="aspect-[4/3] w-full rounded-lg bg-black" />
+          ) : (
+            <div className="grid aspect-[4/3] place-items-center rounded-lg bg-zinc-200 text-xs text-zinc-500">Sample profile, no clip</div>
+          )}
+          <div>
+            <p className="text-xs text-zinc-500">&ldquo;{video.promptText}&rdquo;</p>
+            {vr && <p className="mt-1">{vr.summary}</p>}
+            <div className="mt-1 flex flex-wrap gap-1">
+              {vr?.tags.map((t) => (
+                <Pill key={t}>{VIDEO_TAG_LABELS[t] ?? t}</Pill>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-zinc-400">AI summarised the words only. Watch the clip to judge for yourself.</p>
+          </div>
+        </div>
+      )}
+    </details>
   );
 }
