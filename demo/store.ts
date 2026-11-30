@@ -29,7 +29,7 @@ export type Shift = {
   language: string | null; hourlyRate: number; notes: string | null; status: "OPEN" | "OFFERED" | "BOOKED" | "CANCELLED"; createdAt?: Date;
 };
 export type Booking = { id: string; shiftId: string; workerId: string; status: "OFFERED" | "ACCEPTED" | "DECLINED" | "CANCELLED"; matchScore: number; reasons: string[]; respondedAt?: Date | null };
-export type Interview = { id: string; workerId: string; role: string; status: string; answers: { questionId: string; answer: string }[]; result: unknown; band: string | null; reviewReason?: string | null; reviewNote?: string | null; reviewedBy?: string | null };
+export type Interview = { id: string; workerId: string; role: string; status: string; answers: { questionId: string; answer: string; clipId?: string }[]; result: unknown; band: string | null; reviewReason?: string | null; reviewNote?: string | null; reviewedBy?: string | null };
 export type Video = { id: string; workerId: string; promptKey: string; promptText: string; transcript: string | null; result: unknown; status: string };
 
 export type ReviewTask = {
