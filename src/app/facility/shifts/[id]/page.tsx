@@ -5,7 +5,9 @@ import { requireSession } from "@/lib/session";
 import { CREDENTIAL_LABELS, ROLE_LABELS, SETTING_LABELS, isValidFor, requiredCredentials } from "@/lib/compliance";
 import { SKILL_LABELS, shortlist } from "@/lib/matching";
 import { fmtDay, fmtShift } from "@/lib/time";
-import { Button, Card, Pill, SectionTitle } from "@/components/ui";
+import Link from "next/link";
+import { Avatar, Button, Card, ConfirmSubmit, Notice, Pill, SectionTitle } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import type { InterviewResult, VideoResult } from "@/lib/ai/rubric";
 import { TAG_LABELS, VIDEO_TAG_LABELS } from "@/lib/ai/rubric";
 import { RATING_LABELS, REHIRE_LABELS, SCALE, type RatingKey } from "@/lib/references";
@@ -54,120 +56,191 @@ export default async function ShiftDetail({ params, searchParams }: { params: Pr
   }
   const reasonCounts = [...counts.entries()].sort((a, b) => b[1] - a[1]);
 
+  const selected = matches.find((m) => m.workerId === sp.w) ?? matches[0];
+  const sel = selected ? byId.get(selected.workerId)! : null;
+  const stage = active ? (active.status === "ACCEPTED" ? 2 : 1) : 0;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      <div className="space-y-4 lg:col-span-1">
-        <Card>
-          <p className="text-xs font-semibold uppercase text-zinc-500">{SETTING_LABELS[shift.setting]}</p>
-          <h1 className="text-lg font-semibold">{ROLE_LABELS[shift.role]}</h1>
-          <p className="mt-1 text-sm">{fmtShift(shift.startsAt, shift.endsAt)}</p>
-          <p className="text-sm text-zinc-600">${Number(shift.hourlyRate).toFixed(2)}/h base</p>
-          <div className="mt-3 flex flex-wrap gap-1">
-            {shift.skills.map((k) => (
-              <Pill key={k}>{SKILL_LABELS[k] ?? k}</Pill>
-            ))}
-            {shift.language && <Pill tone="blue">{shift.language} preferred</Pill>}
-            {shift.involvesChildren && <Pill tone="amber">Involves children</Pill>}
-          </div>
-          {shift.notes && <p className="mt-3 text-sm text-zinc-600">{shift.notes}</p>}
-        </Card>
-        <Card>
-          <SectionTitle>Checks required</SectionTitle>
-          <ul className="space-y-1 text-sm">
-            {required.map((g) => (
-              <li key={g.join()}>✓ {g.map((t) => CREDENTIAL_LABELS[t]).join(" or ")}</li>
-            ))}
-            <li className="text-zinc-500">+ visa work rights and the 48 hour fortnight cap for visa holders</li>
-          </ul>
-          <p className="mt-2 text-xs text-zinc-500">Workers who don&apos;t meet these are never offered the shift. Checks are re-run at the moment of booking.</p>
-        </Card>
+    <div>
+      <Link href="/facility" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink">
+        <Icon name="chevronLeft" size={16} />
+        Shifts
+      </Link>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-semibold tracking-tight sm:text-2xl">{ROLE_LABELS[shift.role]} · {fmtDay(shift.startsAt)}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {fmtShift(shift.startsAt, shift.endsAt)} · {SETTING_LABELS[shift.setting]} · ${Number(shift.hourlyRate).toFixed(2)}/h base
+          </p>
+        </div>
+        <ol className="flex overflow-hidden rounded-control border border-line text-[13px]" aria-label="Progress">
+          {[["Shortlist", matches.length], ["Offer sent", active?.status === "OFFERED" ? 1 : 0], ["Booked", active?.status === "ACCEPTED" ? 1 : 0]].map(([label, n], i) => (
+            <li key={label as string} aria-current={i === stage ? "step" : undefined} className={`border-r border-line px-3.5 py-1.5 last:border-r-0 ${i === stage ? "bg-accent-soft text-accent-ink" : "text-muted"}`}>
+              <span className="tabular block text-base font-semibold leading-tight">{n}</span>
+              {label}
+            </li>
+          ))}
+        </ol>
       </div>
 
-      <div className="space-y-4 lg:col-span-2">
-        {sp.blocked && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900">That worker&apos;s checks changed and they can no longer take this shift. The list below is up to date.</div>}
+      {sp.blocked && <Notice tone="red" className="mb-4">That worker&apos;s checks changed and they can no longer take this shift. The list below is up to date.</Notice>}
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_360px]">
+        <aside className="space-y-4">
+          <Card>
+            <SectionTitle as="h3">This shift</SectionTitle>
+            {(shift.skills.length > 0 || shift.language || shift.involvesChildren) && (
+              <div className="flex flex-wrap gap-1.5">
+                {shift.skills.map((k) => <Pill key={k}>{SKILL_LABELS[k] ?? k}</Pill>)}
+                {shift.language && <Pill>{shift.language} preferred</Pill>}
+                {shift.involvesChildren && <Pill>Involves children</Pill>}
+              </div>
+            )}
+            {shift.notes && <p className="mt-3 text-sm text-muted">{shift.notes}</p>}
+          </Card>
+          <Card>
+            <SectionTitle as="h3">Checks required</SectionTitle>
+            <ul className="space-y-1.5 text-sm">
+              {required.map((g) => (
+                <li key={g.join()} className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-ok" />{g.map((t) => CREDENTIAL_LABELS[t]).join(" or ")}</li>
+              ))}
+              <li className="flex gap-2 text-muted"><Icon name="plus" size={16} className="mt-0.5" />Visa work rights and the 48 hour fortnight cap for visa holders</li>
+            </ul>
+            <p className="mt-3 text-xs text-muted">Workers who don&apos;t meet these are never offered the shift. Checks are re-run at the moment of booking.</p>
+          </Card>
+          <Card>
+            <SectionTitle as="h3">{excluded.length} {excluded.length === 1 ? "worker" : "workers"} not shown</SectionTitle>
+            <ul className="space-y-1 text-sm">
+              {reasonCounts.map(([msg, n]) => (
+                <li key={msg} className="flex gap-2"><b className="tabular w-4 text-right">{n}</b><span className="text-muted">{msg}</span></li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-muted">Counts only. Facilities don&apos;t see who was filtered out or their personal check details.</p>
+          </Card>
+        </aside>
 
         {active ? (
-          <Card className="ring-2 ring-brand-500">
-            <div className="flex items-center justify-between">
-              <SectionTitle>{active.status === "ACCEPTED" ? "Booked" : "Offer sent, waiting for the worker"}</SectionTitle>
-              <Pill tone={active.status === "ACCEPTED" ? "green" : "blue"}>{active.status === "ACCEPTED" ? "Confirmed" : "Pending"}</Pill>
-            </div>
-            <p className="text-lg font-semibold">{active.worker.name}</p>
-            <p className="text-sm text-brand-700">{active.reasons.join(" · ")}</p>
-            <h3 className="mt-4 mb-1 text-sm font-semibold">Compliance at time of booking</h3>
-            <table className="w-full text-sm">
-              <tbody>
-                {active.worker.credentials.map((c) => (
-                  <tr key={c.id} className="border-t border-black/5">
-                    <td className="py-1.5">{CREDENTIAL_LABELS[c.type]}</td>
-                    <td className="py-1.5 text-zinc-500">{c.number ?? ""}</td>
-                    <td className="py-1.5 text-zinc-500">{c.expiresAt ? `to ${fmtDay(c.expiresAt)}` : "no expiry"}</td>
-                    <td className="py-1.5 text-right">
-                      <Pill tone={isValidFor(c, shift.endsAt) ? "green" : "red"}>{isValidFor(c, shift.endsAt) ? "Valid for shift" : c.status.toLowerCase()}</Pill>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {active.status === "OFFERED" && (
-              <form action={withdrawOffer} className="mt-3">
-                <input type="hidden" name="bookingId" value={active.id} />
-                <Button variant="secondary">Withdraw offer</Button>
-              </form>
-            )}
-          </Card>
+          <section className="xl:col-span-2">
+            <Card className="p-0">
+              <div className="flex flex-wrap items-center gap-4 border-b border-line p-5">
+                <Avatar name={active.worker.name} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-medium text-muted">{active.status === "ACCEPTED" ? "Booked" : "Offer sent, waiting for the worker"}</p>
+                  <h2 className="text-lg font-semibold">{active.worker.name}</h2>
+                </div>
+                <Pill tone={active.status === "ACCEPTED" ? "green" : "blue"}>{active.status === "ACCEPTED" ? "Confirmed" : "Pending"}</Pill>
+              </div>
+              <div className="p-5">
+                <ul className="mb-5 space-y-1.5 text-sm">{active.reasons.map((r) => <li key={r} className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-ok" />{r}</li>)}</ul>
+                <h3 className="mb-2 text-[13px] font-semibold text-muted">Compliance at time of booking</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <tbody>
+                      {active.worker.credentials.map((c) => (
+                        <tr key={c.id} className="border-t border-line">
+                          <td className="py-2 pr-3">{CREDENTIAL_LABELS[c.type]}</td>
+                          <td className="py-2 pr-3 text-muted">{c.number ?? ""}</td>
+                          <td className="whitespace-nowrap py-2 pr-3 text-muted">{c.expiresAt ? `to ${fmtDay(c.expiresAt)}` : "no expiry"}</td>
+                          <td className="py-2 text-right">
+                            <Pill tone={isValidFor(c, shift.endsAt) ? "green" : "red"}>{isValidFor(c, shift.endsAt) ? "Valid for shift" : c.status.toLowerCase()}</Pill>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {active.status === "OFFERED" && (
+                  <form action={withdrawOffer} className="mt-5">
+                    <input type="hidden" name="bookingId" value={active.id} />
+                    <Button variant="secondary">Withdraw offer</Button>
+                  </form>
+                )}
+              </div>
+            </Card>
+          </section>
         ) : (
-          <Card>
-            <SectionTitle>Top matches</SectionTitle>
-            {matches.length === 0 && <p className="text-sm text-zinc-600">No compliant workers available. We&apos;ll widen the search and let you know.</p>}
-            <ol className="divide-y divide-black/5">
-              {matches.map((m, i) => {
-                const w = byId.get(m.workerId)!;
-                return (
-                  <li key={m.workerId} className="flex flex-wrap items-start justify-between gap-3 py-3">
+          <>
+            <section aria-labelledby="m-h">
+              <div className="mb-2 flex items-baseline justify-between">
+                <h2 id="m-h" className="text-[13px] font-semibold text-muted">{matches.length} compliant {matches.length === 1 ? "match" : "matches"}, best first</h2>
+              </div>
+              {matches.length === 0 ? (
+                <Card><p className="text-sm text-muted">No compliant workers available. We&apos;ll widen the search and let you know.</p></Card>
+              ) : (
+                <ul className="space-y-2">
+                  {matches.map((m) => {
+                    const w = byId.get(m.workerId)!;
+                    const on = m.workerId === selected?.workerId;
+                    return (
+                      <li key={m.workerId}>
+                        <Link
+                          href={`/facility/shifts/${shift.id}?w=${m.workerId}#profile`}
+                          scroll={false}
+                          aria-current={on ? "true" : undefined}
+                          className={`flex items-center gap-3 rounded-card border bg-raised px-4 py-3 transition-colors ${on ? "border-accent ring-1 ring-accent" : "border-line hover:border-line-strong"}`}
+                        >
+                          <Avatar name={m.name} />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5 font-medium">
+                              {m.name}
+                              {favIds.has(m.workerId) && <><Icon name="star" size={14} className="fill-current text-warn" /><span className="sr-only">Favourite</span></>}
+                            </span>
+                            <span className="block truncate text-[13px] text-muted">{m.reasons.slice(0, 3).join(" · ")}</span>
+                          </span>
+                          <span className="hidden text-[13px] text-muted sm:inline xl:hidden">{w.suburb}</span>
+                          <span className="tabular w-16 text-right text-sm font-semibold text-accent-ink">{m.score}% fit</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            {selected && sel && (
+              <section id="profile" aria-label={`${selected.name}'s profile`} className="lg:col-start-2 xl:col-start-auto">
+                <Card className="p-0 xl:sticky xl:top-6">
+                  <div className="flex items-center gap-3 border-b border-line p-4">
+                    <Avatar name={selected.name} size="lg" />
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold">
-                        {i + 1}. {m.name} {favIds.has(m.workerId) && <span title="Favourite">★</span>}
+                      <h2 className="text-[17px] font-semibold">{selected.name}</h2>
+                      <p className="text-[13px] text-muted">
+                        {sel.suburb}
+                        {sel.languages.length > 1 ? ` · Speaks ${sel.languages.filter((l) => l !== "English").join(", ")}` : ""} · {selected.score}% fit
                       </p>
-                      <p className="text-sm text-brand-700">{m.reasons.join(" · ")}</p>
-                      <p className="mt-1 text-xs text-zinc-500">
-                        {w.suburb}
-                        {w.languages.length > 1 ? ` · Speaks ${w.languages.filter((l) => l !== "English").join(", ")}` : ""}
-                      </p>
-                      <ScreeningPanel interview={interviewBy.get(m.workerId)} video={videoBy.get(m.workerId)} reference={w.references[0]} badges={w.badges} />
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Pill tone="green">{m.score}% fit</Pill>
+                  </div>
+                  <div className="space-y-5 p-4">
+                    <div>
+                      <h3 className="mb-2 text-[13px] font-semibold text-muted">Why {selected.name.split(" ")[0]}</h3>
+                      <ul className="space-y-1.5 text-sm">{selected.reasons.map((r) => <li key={r} className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-ok" />{r}</li>)}</ul>
+                    </div>
+                    <Screening interview={interviewBy.get(selected.workerId)} video={videoBy.get(selected.workerId)} reference={sel.references[0]} badges={sel.badges} />
+                    <div className="flex gap-2 border-t border-line pt-4">
+                      <form action={offerShift} className="flex-1">
+                        <input type="hidden" name="shiftId" value={shift.id} />
+                        <input type="hidden" name="workerId" value={selected.workerId} />
+                        <ConfirmSubmit
+                          label="Offer shift"
+                          className="w-full"
+                          title={`Offer this shift to ${selected.name}?`}
+                          confirmLabel="Send offer"
+                          body={<>{fmtShift(shift.startsAt, shift.endsAt)}. They&apos;ll get a notification and can accept or decline. You can withdraw the offer until they accept.</>}
+                        />
+                      </form>
                       <form action={toggleFavourite}>
-                        <input type="hidden" name="workerId" value={m.workerId} />
-                        <Button variant="ghost" className="px-2" title="Toggle favourite">
-                          {favIds.has(m.workerId) ? "★" : "☆"}
+                        <input type="hidden" name="workerId" value={selected.workerId} />
+                        <Button variant="secondary" className="w-10 px-0" aria-pressed={favIds.has(selected.workerId)} aria-label={favIds.has(selected.workerId) ? "Remove from favourites" : "Add to favourites"}>
+                          <Icon name="star" className={favIds.has(selected.workerId) ? "fill-current text-warn" : ""} />
                         </Button>
                       </form>
-                      <form action={offerShift}>
-                        <input type="hidden" name="shiftId" value={shift.id} />
-                        <input type="hidden" name="workerId" value={m.workerId} />
-                        <Button>Offer shift</Button>
-                      </form>
                     </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </Card>
+                  </div>
+                </Card>
+              </section>
+            )}
+          </>
         )}
-
-        <Card>
-          <SectionTitle>{excluded.length} workers not shown</SectionTitle>
-          <p className="text-xs text-zinc-500">Counts only. Facilities don&apos;t see who was filtered out or their personal check details.</p>
-          <ul className="mt-2 space-y-1 text-sm">
-            {reasonCounts.map(([msg, n]) => (
-              <li key={msg}>
-                <b>{n}</b> · {msg}
-              </li>
-            ))}
-          </ul>
-        </Card>
       </div>
     </div>
   );
@@ -176,68 +249,59 @@ export default async function ShiftDetail({ params, searchParams }: { params: Pr
 type RefView = { facilityName: string; supervisorName: string; supervisorRole: string | null; placementHours: number; wouldRehire: "YES" | "UNSURE" | "NO" | null; comment: string | null } & Record<RatingKey, number | null>;
 type BadgeView = { id: string; label: string; trainerName: string; evidence: string | null };
 
-function ScreeningPanel({ interview, video, reference, badges }: { interview?: InterviewResult; video?: { id: string; filePath: string | null; promptText: string; result: unknown }; reference?: RefView; badges: BadgeView[] }) {
-  if (!interview && !video && !reference) return <p className="mt-1 text-xs text-zinc-400">Interview, video intro and reference not done yet</p>;
+function Screening({ interview, video, reference, badges }: { interview?: InterviewResult; video?: { id: string; filePath: string | null; promptText: string; result: unknown }; reference?: RefView; badges: BadgeView[] }) {
   const vr = video?.result as VideoResult | undefined;
-  const parts = [interview && "Interview summary", video && "video intro", reference && "placement reference", badges.length > 0 && "skill sign-offs"].filter(Boolean) as string[];
+  if (!interview && !video && !reference && badges.length === 0) return <p className="text-sm text-muted">Interview, video intro and reference not done yet.</p>;
   return (
-    <details className="mt-2 rounded-lg bg-zinc-50 p-2 text-sm">
-      <summary className="cursor-pointer text-xs font-semibold text-zinc-600">
-        {parts.map((p, i) => (i === 0 ? p : i === parts.length - 1 ? ` and ${p}` : `, ${p}`)).join("")}
-      </summary>
-      {reference && (
-        <div className="mt-2">
-          <p className="text-xs font-semibold text-zinc-500">
-            Placement reference · {reference.supervisorName}, {reference.supervisorRole} at {reference.facilityName} ({reference.placementHours} h)
-          </p>
-          <p className="font-medium">{reference.wouldRehire ? REHIRE_LABELS[reference.wouldRehire] : ""}</p>
-          <p className="flex flex-wrap gap-x-3 text-xs text-zinc-600">
-            {(Object.keys(RATING_LABELS) as RatingKey[]).map((k) => (
-              <span key={k}>{RATING_LABELS[k]}: <b>{SCALE[reference[k] ?? 0]}</b></span>
-            ))}
-          </p>
-          {reference.comment && <p className="mt-1 text-xs italic text-zinc-600">&ldquo;{reference.comment}&rdquo;</p>}
-        </div>
-      )}
+    <>
       {badges.length > 0 && (
-        <div className="mt-2">
-          <p className="text-xs font-semibold text-zinc-500">Skills signed off by trainers</p>
-          {badges.map((b) => (
-            <p key={b.id} className="text-xs text-zinc-600"><b>{b.label}</b> · {b.trainerName}{b.evidence ? `: ${b.evidence}` : ""}</p>
-          ))}
+        <div>
+          <h3 className="mb-2 text-[13px] font-semibold text-muted">Skills signed off by trainers</h3>
+          <ul className="space-y-1.5 text-sm">
+            {badges.map((b) => (
+              <li key={b.id} className="flex gap-2"><Icon name="award" size={16} className="mt-0.5 text-accent-ink" /><span><b className="font-medium">{b.label}</b> <span className="text-muted">· {b.trainerName}{b.evidence ? `: ${b.evidence}` : ""}</span></span></li>
+            ))}
+          </ul>
         </div>
       )}
       {interview && (
-        <div className="mt-2">
-          <p>{interview.summary}</p>
-          <div className="mt-1 flex flex-wrap gap-1">
-            {interview.tags.map((t) => (
-              <Pill key={t} tone="blue">
-                {TAG_LABELS[t] ?? t}
-              </Pill>
-            ))}
-          </div>
-        </div>
+        <details className="group" open>
+          <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-semibold text-muted">AI interview summary<Icon name="chevronRight" size={16} className="transition-transform group-open:rotate-90" /></summary>
+          <p className="mt-2 text-sm">{interview.summary}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">{interview.tags.map((t) => <Pill key={t}>{TAG_LABELS[t] ?? t}</Pill>)}</div>
+        </details>
       )}
       {video && (
-        <div className="mt-3 grid gap-2 sm:grid-cols-[220px_1fr]">
-          {video.filePath ? (
-            <video src={`/api/video/${video.id}`} controls playsInline preload="none" className="aspect-[4/3] w-full rounded-lg bg-black" />
-          ) : (
-            <div className="grid aspect-[4/3] place-items-center rounded-lg bg-zinc-200 text-xs text-zinc-500">Sample profile, no clip</div>
-          )}
-          <div>
-            <p className="text-xs text-zinc-500">&ldquo;{video.promptText}&rdquo;</p>
-            {vr && <p className="mt-1">{vr.summary}</p>}
-            <div className="mt-1 flex flex-wrap gap-1">
-              {vr?.tags.map((t) => (
-                <Pill key={t}>{VIDEO_TAG_LABELS[t] ?? t}</Pill>
-              ))}
-            </div>
-            <p className="mt-2 text-xs text-zinc-400">AI summarised the words only. Watch the clip to judge for yourself.</p>
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-semibold text-muted">Video intro<Icon name="chevronRight" size={16} className="transition-transform group-open:rotate-90" /></summary>
+          <div className="mt-2 space-y-2">
+            {video.filePath ? (
+              <video src={`/api/video/${video.id}`} controls playsInline preload="none" className="aspect-[4/3] w-full rounded-control bg-black" />
+            ) : (
+              <div className="grid aspect-[4/3] place-items-center rounded-control bg-surface text-xs text-muted">Sample profile, no clip</div>
+            )}
+            <p className="text-xs text-muted">&ldquo;{video.promptText}&rdquo;</p>
+            {vr && <p className="text-sm">{vr.summary}</p>}
+            <div className="flex flex-wrap gap-1.5">{vr?.tags.map((t) => <Pill key={t}>{VIDEO_TAG_LABELS[t] ?? t}</Pill>)}</div>
+            <p className="text-xs text-muted">AI summarised the words only. Watch the clip to judge for yourself.</p>
           </div>
-        </div>
+        </details>
       )}
-    </details>
+      {reference && (
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-[13px] font-semibold text-muted">Placement reference<Icon name="chevronRight" size={16} className="transition-transform group-open:rotate-90" /></summary>
+          <div className="mt-2 space-y-1.5 text-sm">
+            <p className="text-xs text-muted">{reference.supervisorName}, {reference.supervisorRole} at {reference.facilityName} ({reference.placementHours} h)</p>
+            {reference.wouldRehire && <p className="font-medium">{REHIRE_LABELS[reference.wouldRehire]}</p>}
+            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-[13px]">
+              {(Object.keys(RATING_LABELS) as RatingKey[]).map((k) => (
+                <div key={k} className="contents"><dt className="text-muted">{RATING_LABELS[k]}</dt><dd className="font-medium">{SCALE[reference[k] ?? 0]}</dd></div>
+              ))}
+            </dl>
+            {reference.comment && <p className="text-[13px] italic text-muted">&ldquo;{reference.comment}&rdquo;</p>}
+          </div>
+        </details>
+      )}
+    </>
   );
 }

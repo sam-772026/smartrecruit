@@ -5,7 +5,7 @@ import { TIER_NAMES, lcFirst, tierPerks, type CourseKind, type CourseLike } from
 import { RENEWABLE } from "@/lib/alerts";
 import type { CredentialType } from "@/lib/compliance";
 import { WorkerSubpage } from "@/components/WorkerSubpage";
-import { Button, Card, Pill, Progress, SectionTitle } from "@/components/ui";
+import { Button, Card, Notice, Pill, Progress, SectionTitle, buttonClass } from "@/components/ui";
 import { cancelEnrolment, enrolCourse } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -37,24 +37,24 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       <Card>
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-xs uppercase tracking-wide text-zinc-500">Your training perks</p>
+            <p className="text-[13px] text-muted">Your training perks</p>
             <p className="text-lg font-semibold">{TIER_NAMES[up.tier]}</p>
           </div>
           <Pill tone={up.tier ? "green" : "grey"}>{up.shifts} shift{up.shifts === 1 ? "" : "s"} in {s.windowDays} days</Pill>
         </div>
-        <p className="mt-1 text-sm text-zinc-600">{perks[up.tier]}</p>
+        <p className="mt-1 text-sm text-muted">{perks[up.tier]}</p>
         {up.next && (
           <>
             <div className="mt-3">
               <Progress value={up.shifts - thresholds[up.tier]} max={thresholds[up.next.tier] - thresholds[up.tier]} />
             </div>
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-2 text-xs text-muted">
               {up.next.needed} more shift{up.next.needed === 1 ? "" : "s"} to reach <b>{TIER_NAMES[up.next.tier]}</b>: {lcFirst(perks[up.next.tier])}.
             </p>
           </>
         )}
-        <details className="mt-3 text-xs text-zinc-500">
-          <summary className="cursor-pointer font-medium text-brand-700">How it works</summary>
+        <details className="mt-3 text-xs text-muted">
+          <summary className="cursor-pointer font-medium text-accent-ink">How it works</summary>
           <ul className="mt-2 space-y-1">
             <li>We count shifts you&apos;ve finished in the last {s.windowDays} days, so it goes up and down as you work.</li>
             <li>{s.tier1Shifts}+ shifts: {lcFirst(perks[1])}.</li>
@@ -79,7 +79,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       {up.enrolments.length > 0 && (
         <Card>
           <SectionTitle>My courses</SectionTitle>
-          <ul className="divide-y divide-black/5">
+          <ul className="divide-y divide-line">
             {up.enrolments.map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <div>
@@ -89,7 +89,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                 {e.status !== "COMPLETED" && (
                   <form action={cancelEnrolment}>
                     <input type="hidden" name="enrolmentId" value={e.id} />
-                    <button className="text-xs text-zinc-500 underline">Cancel</button>
+                    <button className="text-xs text-muted underline">Cancel</button>
                   </form>
                 )}
               </li>
@@ -126,31 +126,31 @@ function CourseCard({ course, price, reason, enrolled, highlight }: {
   const sessionType = course.credentialType && RENEWABLE[course.credentialType as CredentialType] ? course.credentialType : null;
   const free = price.cents === 0;
   return (
-    <Card className={highlight ? "border-brand-200" : ""}>
-      {reason && <p className="mb-1 text-xs font-semibold text-brand-700">{reason}</p>}
+    <Card className={highlight ? "border-accent" : ""}>
+      {reason && <p className="mb-1 text-xs font-semibold text-accent-ink">{reason}</p>}
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-medium">{course.title}</p>
-          <p className="text-xs text-zinc-500">{[course.unitCode, course.durationLabel].filter(Boolean).join(" · ")}</p>
+          <p className="text-xs text-muted">{[course.unitCode, course.durationLabel].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="text-right">
           <Pill tone={free ? "green" : "grey"}>{price.label}</Pill>
-          {free && price.full > 0 && <p className="mt-0.5 text-[11px] text-zinc-400 line-through">${price.full / 100}</p>}
+          {free && price.full > 0 && <p className="mt-0.5 text-[11px] text-faint line-through">${price.full / 100}</p>}
         </div>
       </div>
-      <p className="mt-1 text-sm text-zinc-600">{course.description}</p>
-      {price.unlock && <p className="mt-1 text-xs text-amber-800">{price.unlock}</p>}
+      <p className="mt-1 text-sm text-muted">{course.description}</p>
+      {price.unlock && <p className="mt-1 text-xs text-warn">{price.unlock}</p>}
       <div className="mt-2">
         {enrolled ? (
-          <span className="text-xs font-semibold text-emerald-700">In my courses ✓</span>
+          <span className="text-xs font-semibold text-ok">In my courses ✓</span>
         ) : sessionType ? (
-          <Link href={`/worker/refresher?type=${sessionType}`} className="inline-block rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">
+          <Link href={`/worker/refresher?type=${sessionType}`} className={buttonClass("primary", "sm")}>
             Pick a session
           </Link>
         ) : (
           <form action={enrolCourse}>
             <input type="hidden" name="courseId" value={course.id} />
-            <Button className="px-3 py-1.5 text-xs" variant={free ? "primary" : "secondary"}>{free ? "Enrol free" : "Request a place"}</Button>
+            <Button size="sm" variant={free ? "primary" : "secondary"}>{free ? "Enrol free" : "Request a place"}</Button>
           </form>
         )}
       </div>
@@ -159,6 +159,5 @@ function CourseCard({ course, price, reason, enrolled, highlight }: {
 }
 
 function Banner({ tone = "green", children }: { tone?: "green" | "red"; children: React.ReactNode }) {
-  const c = tone === "green" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-rose-200 bg-rose-50 text-rose-900";
-  return <p className={`rounded-lg border px-3 py-2 text-sm ${c}`}>{children}</p>;
+  return <Notice tone={tone}>{children}</Notice>;
 }

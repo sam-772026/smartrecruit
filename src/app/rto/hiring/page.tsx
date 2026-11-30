@@ -16,15 +16,15 @@ export default async function HiringPage() {
     <RtoShell>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Staff hiring</h1>
-          <p className="text-sm text-zinc-600">AI interviews for your own job openings. Shortlisted candidates answer your questions from a private link; you see ranked results before calling them in.</p>
+          <h1 className="text-[22px] font-semibold tracking-tight">Staff hiring</h1>
+          <p className="text-sm text-muted">AI interviews for your own job openings. Shortlisted candidates answer your questions from a private link; you see ranked results before calling them in.</p>
         </div>
         <form action={createRole}>
           <Button>New role from office admin template</Button>
         </form>
       </div>
       {roles.length === 0 ? (
-        <Card className="text-sm text-zinc-600">No roles yet. Start from the office administrator template and edit the questions to suit.</Card>
+        <Card className="text-sm text-muted">No roles yet. Start from the office administrator template and edit the questions to suit.</Card>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {roles.map((r) => {
@@ -32,15 +32,15 @@ export default async function HiringPage() {
             const waiting = r.candidates.filter((c) => c.status === "INVITED" || c.status === "STARTED").length;
             return (
               <Link key={r.id} href={`/rto/hiring/${r.id}`}>
-                <Card className="hover:ring-1 hover:ring-brand-500">
+                <Card className="transition-colors hover:border-line-strong hover:bg-surface">
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-semibold">{r.title}</p>
                     <Pill tone={r.status === "OPEN" ? "green" : "grey"}>{r.status === "OPEN" ? "Taking interviews" : "Closed"}</Pill>
                   </div>
-                  <p className="mt-1 text-sm text-zinc-600">
+                  <p className="mt-1 text-sm text-muted">
                     {done} completed · {waiting} waiting · {(r.questions as unknown[]).length} questions
                   </p>
-                  <p className="mt-1 text-xs text-zinc-500">Created {fmtDay(r.createdAt)}</p>
+                  <p className="mt-1 text-xs text-muted">Created {fmtDay(r.createdAt)}</p>
                 </Card>
               </Link>
             );

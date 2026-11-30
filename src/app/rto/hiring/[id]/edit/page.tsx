@@ -25,9 +25,9 @@ export default async function EditRolePage({ params, searchParams }: { params: P
 
   return (
     <RtoShell>
-      <Link href={`/rto/hiring/${role.id}`} className="text-sm text-brand-700">← {role.title}</Link>
-      <h1 className="mb-1 text-xl font-semibold">Questions and rubric</h1>
-      <p className="mb-4 text-sm text-zinc-600">
+      <Link href={`/rto/hiring/${role.id}`} className="text-sm text-accent-ink">← {role.title}</Link>
+      <h1 className="mb-1 text-[22px] font-semibold tracking-tight">Questions and rubric</h1>
+      <p className="mb-4 text-sm text-muted">
         {sp.new ? "This is a starting point for an office administrator. Edit anything, then save and open the role. " : ""}
         Every candidate gets the same questions so their scores can be compared. Blank rows are ignored.
       </p>
@@ -76,14 +76,14 @@ export default async function EditRolePage({ params, searchParams }: { params: P
           <Card className="space-y-4 text-sm">
             <SectionTitle>Questions ({LIMITS.minQuestions} to {LIMITS.maxQuestions})</SectionTitle>
             {qRows.map((q, i) => (
-              <div key={q?.id ?? `new-${i}`} className="grid gap-2 border-t border-black/5 pt-3 first:border-0 first:pt-0 md:grid-cols-5">
+              <div key={q?.id ?? `new-${i}`} className="grid gap-2 border-t border-line pt-3 first:border-0 first:pt-0 md:grid-cols-5">
                 <input type="hidden" name={`q_id_${i}`} value={q?.id ?? ""} />
                 <label className="block md:col-span-3">
                   <span className="font-medium">Question {i + 1}</span>
                   <textarea name={`q_text_${i}`} defaultValue={q?.text ?? ""} rows={4} disabled={locked} placeholder={q ? "" : "Add a question"} className={field} />
                 </label>
                 <label className="block md:col-span-2">
-                  <span className="font-medium">A strong answer covers</span> <span className="text-xs text-zinc-500">(one per line, candidates don&apos;t see this)</span>
+                  <span className="font-medium">A strong answer covers</span> <span className="text-xs text-muted">(one per line, candidates don&apos;t see this)</span>
                   <textarea name={`q_look_${i}`} defaultValue={q?.lookFor.join("\n") ?? ""} rows={4} disabled={locked} className={field} />
                 </label>
               </div>
@@ -92,7 +92,7 @@ export default async function EditRolePage({ params, searchParams }: { params: P
 
           <Card className="space-y-3 text-sm">
             <SectionTitle>Scoring rubric ({LIMITS.minCriteria} to {LIMITS.maxCriteria} criteria)</SectionTitle>
-            <p className="text-xs text-zinc-500">Each criterion is scored 1 to 4 across all answers. The overall score weights essential criteria three times as much as nice-to-haves. Keep criteria about the job, not the person.</p>
+            <p className="text-xs text-muted">Each criterion is scored 1 to 4 across all answers. The overall score weights essential criteria three times as much as nice-to-haves. Keep criteria about the job, not the person.</p>
             {cRows.map((c, i) => (
               <div key={c?.id ?? `new-${i}`} className="grid gap-2 md:grid-cols-12">
                 <input type="hidden" name={`c_id_${i}`} value={c?.id ?? ""} />
@@ -109,7 +109,7 @@ export default async function EditRolePage({ params, searchParams }: { params: P
         </div>
         <div className="flex gap-2">
           <Button>Save</Button>
-          <Link href={`/rto/hiring/${role.id}`} className="rounded-lg px-3 py-2 text-sm font-semibold text-zinc-600">Cancel</Link>
+          <Link href={`/rto/hiring/${role.id}`} className="rounded-control px-3 py-2 text-sm font-semibold text-muted">Cancel</Link>
         </div>
       </form>
       {locked && (

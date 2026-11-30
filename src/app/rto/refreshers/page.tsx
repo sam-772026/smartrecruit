@@ -4,7 +4,7 @@ import { CREDENTIAL_LABELS, expiringSoon } from "@/lib/compliance";
 import { RENEWABLE, alertStage } from "@/lib/alerts";
 import { daysUntil, fmtShift } from "@/lib/time";
 import { RtoShell } from "@/components/RtoShell";
-import { Button, Card, Pill, SectionTitle } from "@/components/ui";
+import { Button, Card, Pill, SectionTitle, PageHeader } from "@/components/ui";
 import { addRefresherSession, markAttendance, runAlertsNow } from "../actions";
 import { Flash, field } from "../_parts";
 
@@ -36,6 +36,7 @@ export default async function RefreshersPage({ searchParams }: { searchParams: P
 
   return (
     <RtoShell>
+      <PageHeader title="Renewals and alerts" subtitle="Credentials expiring soon, reminders sent, and refresher sessions." />
       <div className="space-y-6">
         {sp.sent && <Flash tone="green">Reminder sweep done: {sp.sent} new alert{sp.sent === "1" ? "" : "s"} sent.</Flash>}
         {sp.added && <Flash tone="green">Session added. Students with that credential expiring can book it now.</Flash>}
@@ -43,10 +44,10 @@ export default async function RefreshersPage({ searchParams }: { searchParams: P
         {sp.error && <Flash tone="red">{sp.error}</Flash>}
 
         <Card className="p-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/5 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
             <div>
               <h2 className="font-semibold">Expiring in the next 60 days</h2>
-              <p className="text-xs text-zinc-500">Reminders go out automatically at 60, 30 and 7 days and on the day it lapses. They pause once a refresher is booked.</p>
+              <p className="text-xs text-muted">Reminders go out automatically at 60, 30 and 7 days and on the day it lapses. They pause once a refresher is booked.</p>
             </div>
             <form action={runAlertsNow}>
               <Button variant="secondary">Run reminders now</Button>
@@ -54,7 +55,7 @@ export default async function RefreshersPage({ searchParams }: { searchParams: P
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-zinc-500">
+              <thead className="text-left text-xs text-muted">
                 <tr>
                   <th className="px-4 py-2">Student</th>
                   <th className="px-4 py-2">Credential</th>
@@ -65,19 +66,19 @@ export default async function RefreshersPage({ searchParams }: { searchParams: P
               </thead>
               <tbody>
                 {expiring.length === 0 && (
-                  <tr><td colSpan={5} className="px-4 py-3 text-zinc-500">Nothing expiring soon.</td></tr>
+                  <tr><td colSpan={5} className="px-4 py-3 text-muted">Nothing expiring soon.</td></tr>
                 )}
                 {expiring.map(({ w, c, booked }) => {
                   const d = daysUntil(c.expiresAt!, now);
                   const stage = alertStage(c.expiresAt!, now);
                   return (
-                    <tr key={c.id} className="border-t border-black/5">
+                    <tr key={c.id} className="border-t border-line">
                       <td className="px-4 py-2 font-medium">{w.name}</td>
                       <td className="px-4 py-2">{CREDENTIAL_LABELS[c.type]}</td>
                       <td className="px-4 py-2"><Pill tone={d < 0 ? "red" : d <= 30 ? "amber" : "grey"}>{d < 0 ? `Lapsed ${-d}d ago` : `In ${d} days`}</Pill></td>
-                      <td className="px-4 py-2 text-xs text-zinc-500">{stage !== null && sentKeys.has(`expiry:${c.id}:${stage}`) ? (stage === 0 ? "Expiry notice sent" : `${stage}-day reminder sent`) : booked ? "Paused, booked" : "Due on next run"}</td>
+                      <td className="px-4 py-2 text-xs text-muted">{stage !== null && sentKeys.has(`expiry:${c.id}:${stage}`) ? (stage === 0 ? "Expiry notice sent" : `${stage}-day reminder sent`) : booked ? "Paused, booked" : "Due on next run"}</td>
                       <td className="px-4 py-2 text-xs">
-                        {booked ? <Pill tone="green">Booked {fmtShift(booked.session.startsAt, booked.session.endsAt).split(",").slice(0, 2).join(",")}</Pill> : RENEWABLE[c.type] ? <span className="text-amber-800">Not booked</span> : <span className="text-zinc-400">Renewed outside the RTO</span>}
+                        {booked ? <Pill tone="green">Booked {fmtShift(booked.session.startsAt, booked.session.endsAt).split(",").slice(0, 2).join(",")}</Pill> : RENEWABLE[c.type] ? <span className="text-warn">Not booked</span> : <span className="text-faint">Renewed outside the RTO</span>}
                       </td>
                     </tr>
                   );
@@ -98,12 +99,12 @@ export default async function RefreshersPage({ searchParams }: { searchParams: P
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="font-semibold">{RENEWABLE[s.credentialType]?.course}</p>
-                      <p className="text-sm text-zinc-600">{fmtShift(s.startsAt, s.endsAt)} · {s.location}</p>
+                      <p className="text-sm text-muted">{fmtShift(s.startsAt, s.endsAt)} · {s.location}</p>
                     </div>
                     <Pill tone={booked >= s.capacity ? "amber" : "grey"}>{s.bookings.length} of {s.capacity} places</Pill>
                   </div>
                   {s.bookings.length > 0 && (
-                    <ul className="mt-2 divide-y divide-black/5 text-sm">
+                    <ul className="mt-2 divide-y divide-line text-sm">
                       {s.bookings.map((b) => (
                         <li key={b.id} className="flex items-center justify-between py-1.5">
                           <span>{b.worker.name}</span>

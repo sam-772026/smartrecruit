@@ -1,4 +1,5 @@
 "use client";
+import { Notice } from "@/components/ui";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -113,14 +114,14 @@ export function Recorder({ prompts }: { prompts: Prompt[] }) {
       <fieldset className="space-y-2">
         <legend className="mb-1 text-sm font-semibold">1. Pick a question</legend>
         {prompts.map((p) => (
-          <label key={p.key} className={`flex gap-3 rounded-xl border bg-white p-3 text-sm ${promptKey === p.key ? "border-brand-500 ring-1 ring-brand-500" : "border-zinc-200"}`}>
+          <label key={p.key} className={`flex gap-3 rounded-card border bg-raised p-3 text-sm ${promptKey === p.key ? "border-accent ring-1 ring-accent" : "border-line"}`}>
             <input type="radio" name="prompt" value={p.key} checked={promptKey === p.key} onChange={() => setPromptKey(p.key)} disabled={phase === "recording"} />
             {p.text}
           </label>
         ))}
       </fieldset>
 
-      <label className="flex items-start gap-3 rounded-xl bg-white p-3 text-sm">
+      <label className="flex items-start gap-3 rounded-card bg-raised p-3 text-sm">
         <input id="consent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
         <span>
           <b>2. I agree</b> to CareMatch storing my video in Australia and showing it to facilities that are considering me for a shift. Only the words I say are assessed. I can delete it at any time.
@@ -133,52 +134,52 @@ export function Recorder({ prompts }: { prompts: Prompt[] }) {
         ) : (
           <video ref={live} muted playsInline className={`aspect-[4/3] w-full ${phase === "previewing" || phase === "recording" ? "" : "hidden"}`} />
         )}
-        {phase === "idle" && <div className="grid aspect-[4/3] place-items-center text-sm text-zinc-400">Camera is off</div>}
+        {phase === "idle" && <div className="grid aspect-[4/3] place-items-center text-sm text-faint">Camera is off</div>}
       </div>
 
       {phase === "recording" && (
-        <div className="flex items-center justify-between rounded-xl bg-white p-3">
-          <span className="text-sm font-semibold text-rose-600">● {practice ? "Practice" : "Recording"} {mm(seconds)} / {mm(MAX_SEC)}</span>
-          <button onClick={stop} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white">Stop</button>
+        <div className="flex items-center justify-between rounded-card bg-raised p-3">
+          <span className="text-sm font-semibold text-bad">● {practice ? "Practice" : "Recording"} {mm(seconds)} / {mm(MAX_SEC)}</span>
+          <button onClick={stop} className="rounded-control bg-bad px-4 py-2 text-sm font-semibold text-white">Stop</button>
         </div>
       )}
 
-      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900">{error}</p>}
+      {error && <Notice tone="red">{error}</Notice>}
 
       <div className="flex flex-col gap-2">
         {phase === "idle" && (
-          <button onClick={openCamera} disabled={!consent} className="rounded-lg bg-brand-600 py-3 text-sm font-semibold text-white disabled:opacity-40">
+          <button onClick={openCamera} disabled={!consent} className="rounded-control bg-accent py-3 text-sm font-semibold text-on-accent disabled:opacity-40">
             3. Turn on camera
           </button>
         )}
         {phase === "previewing" && (
           <>
-            <button onClick={() => start(false)} className="rounded-lg bg-brand-600 py-3 text-sm font-semibold text-white">Start recording</button>
-            <button onClick={() => start(true)} className="rounded-lg bg-white py-3 text-sm font-semibold ring-1 ring-zinc-300">Practice run first (not saved)</button>
+            <button onClick={() => start(false)} className="rounded-control bg-accent py-3 text-sm font-semibold text-on-accent">Start recording</button>
+            <button onClick={() => start(true)} className="rounded-control bg-raised py-3 text-sm font-semibold ring-1 ring-line-strong">Practice run first (not saved)</button>
           </>
         )}
         {phase === "review" && blob && (
           <>
             {practice ? (
-              <p className="text-sm text-zinc-600">That was a practice run and hasn&apos;t been saved. Record for real when you&apos;re ready.</p>
+              <p className="text-sm text-muted">That was a practice run and hasn&apos;t been saved. Record for real when you&apos;re ready.</p>
             ) : tooShort ? (
-              <p className="text-sm text-amber-800">That was {duration.current} seconds. Aim for at least a minute so employers get a feel for you.</p>
+              <p className="text-sm text-warn">That was {duration.current} seconds. Aim for at least a minute so employers get a feel for you.</p>
             ) : null}
             {!practice && (
-              <button onClick={() => upload(blob, duration.current)} disabled={!consent || duration.current < 20} className="rounded-lg bg-brand-600 py-3 text-sm font-semibold text-white disabled:opacity-40">
+              <button onClick={() => upload(blob, duration.current)} disabled={!consent || duration.current < 20} className="rounded-control bg-accent py-3 text-sm font-semibold text-on-accent disabled:opacity-40">
                 Use this take
               </button>
             )}
-            <button onClick={() => { reset(); openCamera(); }} className="rounded-lg bg-white py-3 text-sm font-semibold ring-1 ring-zinc-300">
+            <button onClick={() => { reset(); openCamera(); }} className="rounded-control bg-raised py-3 text-sm font-semibold ring-1 ring-line-strong">
               {practice ? "Record for real" : "Re-record"}
             </button>
           </>
         )}
-        {phase === "uploading" && <p className="text-center text-sm text-zinc-600">Uploading and preparing your transcript…</p>}
+        {phase === "uploading" && <p className="text-center text-sm text-muted">Uploading and preparing your transcript…</p>}
       </div>
 
       {phase === "idle" && (
-        <label className="block text-center text-xs text-zinc-500">
+        <label className="block text-center text-xs text-muted">
           Or upload a video you&apos;ve already recorded:{" "}
           <input
             type="file"

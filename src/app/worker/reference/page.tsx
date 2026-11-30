@@ -4,12 +4,12 @@ import { requireSession } from "@/lib/session";
 import { linkState } from "@/lib/references";
 import { fmtDay } from "@/lib/time";
 import { WorkerSubpage } from "@/components/WorkerSubpage";
-import { Button, Card, Pill, SectionTitle } from "@/components/ui";
+import { Button, Card, Pill, SectionTitle, fieldClass, Notice } from "@/components/ui";
 import { requestReference } from "../m3-actions";
 
 export const dynamic = "force-dynamic";
 
-const field = "mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm";
+const field = fieldClass;
 
 export default async function ReferencePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requireSession("worker");
@@ -27,8 +27,8 @@ export default async function ReferencePage({ searchParams }: { searchParams: Pr
 
   return (
     <WorkerSubpage title="Placement reference">
-      {sp.sent && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Request sent. The RTO will check the details and send your supervisor a secure link.</p>}
-      {sp.error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900">{sp.error}</p>}
+      {sp.sent && <Notice tone="green">Request sent. The RTO will check the details and send your supervisor a secure link.</Notice>}
+      {sp.error && <Notice tone="red">{sp.error}</Notice>}
 
       {w.references.length > 0 && (
         <>
@@ -40,7 +40,7 @@ export default async function ReferencePage({ searchParams }: { searchParams: Pr
                 <Card key={r.id} className="flex items-center justify-between gap-3 p-3 text-sm">
                   <div>
                     <p className="font-medium">{r.facilityName}</p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-muted">
                       {r.supervisorName} · {r.placementHours} h{r.submittedAt ? ` · ${fmtDay(r.submittedAt)}` : ""}
                     </p>
                   </div>
@@ -49,7 +49,7 @@ export default async function ReferencePage({ searchParams }: { searchParams: Pr
               );
             })}
           </div>
-          <p className="text-xs text-zinc-500">References are confidential between your supervisor, the RTO and facilities you&apos;re matched with.</p>
+          <p className="text-xs text-muted">References are confidential between your supervisor, the RTO and facilities you&apos;re matched with.</p>
         </>
       )}
 
@@ -82,10 +82,10 @@ export default async function ReferencePage({ searchParams }: { searchParams: Pr
             <input name="placementHours" type="number" min={1} max={1000} defaultValue={w.placementHours || 120} className={field} />
           </label>
           <label className="flex items-start gap-2">
-            <input type="checkbox" name="consent" className="mt-0.5 size-4 accent-brand-600" />
+            <input type="checkbox" name="consent" className="mt-0.5 size-4" />
             <span>I agree that my supervisor&apos;s reference can be shown to facilities I&apos;m matched with.</span>
           </label>
-          <Button className="w-full py-3">Send request</Button>
+          <Button size="lg" className="w-full">Send request</Button>
         </Card>
       </form>
     </WorkerSubpage>

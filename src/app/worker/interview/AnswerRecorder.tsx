@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Notice } from "@/components/ui";
 
 type Phase = "idle" | "previewing" | "recording" | "review" | "uploading";
 const MAX_SEC = 180;
@@ -100,47 +101,47 @@ export function AnswerRecorder({ interviewId, questionId }: { interviewId: strin
 
   return (
     <div className="space-y-3">
-      <label className="flex items-start gap-3 rounded-xl bg-white p-3 text-sm">
+      <label className="flex items-start gap-3 rounded-card bg-raised p-3 text-sm">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1" />
         <span>
           I agree to CareMatch storing this recording in Australia. Only the words I say are assessed. It&apos;s seen by my RTO and CareMatch reviewers, never by facilities, and I can delete it once my interview is scored.
         </span>
       </label>
 
-      <div className="overflow-hidden rounded-2xl bg-black">
+      <div className="overflow-hidden rounded-sheet bg-black">
         {phase === "review" && blob ? (
           <video src={URL.createObjectURL(blob)} controls playsInline className="aspect-[4/3] w-full" />
         ) : (
           <video ref={live} muted playsInline className={`aspect-[4/3] w-full ${phase === "previewing" || phase === "recording" ? "" : "hidden"}`} />
         )}
-        {phase === "idle" && <div className="grid aspect-[4/3] place-items-center text-sm text-zinc-400">Camera is off</div>}
+        {phase === "idle" && <div className="grid aspect-[4/3] place-items-center text-sm text-faint">Camera is off</div>}
       </div>
 
       {phase === "recording" && (
-        <div className="flex items-center justify-between rounded-xl bg-white p-3">
-          <span className="text-sm font-semibold text-rose-600">● Recording {mm(seconds)} / {mm(MAX_SEC)}</span>
-          <button onClick={stop} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white">Stop</button>
+        <div className="flex items-center justify-between rounded-card bg-raised p-3">
+          <span className="text-sm font-semibold text-bad">● Recording {mm(seconds)} / {mm(MAX_SEC)}</span>
+          <button onClick={stop} className="rounded-control bg-bad px-4 py-2 text-sm font-semibold text-white">Stop</button>
         </div>
       )}
-      {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900">{error}</p>}
+      {error && <Notice tone="red">{error}</Notice>}
 
       <div className="flex flex-col gap-2">
         {phase === "idle" && (
-          <button onClick={openCamera} disabled={!consent} className="rounded-lg bg-brand-600 py-3 text-sm font-semibold text-white disabled:opacity-40">Turn on camera</button>
+          <button onClick={openCamera} disabled={!consent} className="rounded-control bg-accent py-3 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-40">Turn on camera</button>
         )}
-        {phase === "previewing" && <button onClick={start} className="rounded-lg bg-brand-600 py-3 text-sm font-semibold text-white">Start recording</button>}
+        {phase === "previewing" && <button onClick={start} className="rounded-control bg-accent py-3 text-sm font-semibold text-on-accent hover:bg-accent-hover">Start recording</button>}
         {phase === "review" && blob && (
           <>
-            {duration.current < MIN_SEC && <p className="text-sm text-amber-800">That was {duration.current} seconds. Say a bit more about what you would do.</p>}
-            <button onClick={() => upload(blob, duration.current)} disabled={!consent || duration.current < MIN_SEC} className="rounded-lg bg-brand-600 py-3 text-sm font-semibold text-white disabled:opacity-40">Use this answer</button>
-            <button onClick={() => { setBlob(null); setPhase("idle"); openCamera(); }} className="rounded-lg bg-white py-3 text-sm font-semibold ring-1 ring-zinc-300">Record again</button>
+            {duration.current < MIN_SEC && <p className="text-sm text-warn">That was {duration.current} seconds. Say a bit more about what you would do.</p>}
+            <button onClick={() => upload(blob, duration.current)} disabled={!consent || duration.current < MIN_SEC} className="rounded-control bg-accent py-3 text-sm font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-40">Use this answer</button>
+            <button onClick={() => { setBlob(null); setPhase("idle"); openCamera(); }} className="rounded-control bg-raised py-3 text-sm font-semibold ring-1 ring-line-strong">Record again</button>
           </>
         )}
-        {phase === "uploading" && <p className="text-center text-sm text-zinc-600">Uploading and preparing your transcript…</p>}
+        {phase === "uploading" && <p className="text-center text-sm text-muted">Uploading and preparing your transcript…</p>}
       </div>
 
       {phase === "idle" && (
-        <label className="block text-center text-xs text-zinc-500">
+        <label className="block text-center text-xs text-muted">
           Or upload a video from your phone:{" "}
           <input type="file" accept="video/*" capture="user" disabled={!consent} onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f, 0); }} className="mt-1 block w-full text-xs" />
         </label>

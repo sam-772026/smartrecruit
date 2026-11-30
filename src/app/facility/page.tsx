@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
 import { ROLE_LABELS } from "@/lib/compliance";
 import { fmtShift } from "@/lib/time";
-import { Card, Pill } from "@/components/ui";
+import { Card, EmptyState, LinkButton, PageHeader, Pill } from "@/components/ui";
+import { Icon } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -26,81 +27,87 @@ export default async function FacilityShifts() {
   const past = shifts.filter((x) => x.startsAt <= now);
   const open = upcoming.filter((x) => x.status === "OPEN").length;
 
-  return (
-    <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label="Upcoming shifts" value={upcoming.length} />
-        <Stat label="Still to fill" value={open} />
-        <Stat label="Booked" value={upcoming.filter((x) => x.status === "BOOKED").length} />
-      </div>
+  const booked = upcoming.filter((x) => x.status === "BOOKED").length;
+  const offered = upcoming.filter((x) => x.status === "OFFERED").length;
 
-      <Card className="p-0">
-        <div className="flex items-center justify-between border-b border-black/5 px-4 py-3">
-          <h2 className="font-semibold">Upcoming shifts</h2>
-          <Link href="/facility/new" className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
-            Post a shift
-          </Link>
+  return (
+    <div>
+      <PageHeader
+        title="Shifts"
+        subtitle={`${upcoming.length} upcoming · ${open} to fill · ${offered} waiting on a worker · ${booked} booked`}
+        actions={<LinkButton href="/facility/new" icon="plus">Post a shift</LinkButton>}
+      />
+
+      {open > 0 && (
+        <div className="mb-6 flex items-center gap-3 rounded-card bg-warn-soft px-4 py-3 text-sm">
+          <Icon name="alert" className="text-warn" />
+          <p className="flex-1">
+            <b>{open} {open === 1 ? "shift needs" : "shifts need"} a worker.</b> Open one to see your compliant shortlist and send an offer.
+          </p>
         </div>
-        <ShiftTable shifts={upcoming} />
-      </Card>
+      )}
+
+      <section aria-labelledby="up-h" className="mb-8">
+        <h2 id="up-h" className="mb-2 text-[13px] font-semibold text-muted">Upcoming</h2>
+        <ShiftTable shifts={upcoming} empty={<EmptyState icon="calendar" title="No upcoming shifts">Post a shift and we&apos;ll shortlist compliant workers straight away.</EmptyState>} />
+      </section>
 
       {past.length > 0 && (
-        <Card className="p-0">
-          <h2 className="border-b border-black/5 px-4 py-3 font-semibold">Last 7 days</h2>
+        <section aria-labelledby="past-h">
+          <h2 id="past-h" className="mb-2 text-[13px] font-semibold text-muted">Last 7 days</h2>
           <ShiftTable shifts={past} />
-        </Card>
+        </section>
       )}
     </div>
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+type Row = Awaited<ReturnType<typeof db.shift.findMany<{ include: { bookings: { include: { worker: true } } } }>>>[number];
+
+const STAGES = ["OPEN", "OFFERED", "BOOKED"] as const;
+
+/** Shortlist → offer sent → booked, as three small steps. */
+function Stages({ status }: { status: string }) {
+  const at = STAGES.indexOf(status as (typeof STAGES)[number]);
+  if (at < 0) return null;
   return (
-    <Card>
-      <p className="text-sm text-zinc-500">{label}</p>
-      <p className="text-2xl font-bold">{value}</p>
-    </Card>
+    <span className="flex items-center gap-1" aria-hidden="true">
+      {STAGES.map((st, i) => (
+        <span key={st} className={`h-1 w-5 rounded-full ${i <= at ? (status === "BOOKED" ? "bg-ok" : status === "OFFERED" ? "bg-info" : "bg-warn") : "bg-line"}`} />
+      ))}
+    </span>
   );
 }
 
-type Row = Awaited<ReturnType<typeof db.shift.findMany<{ include: { bookings: { include: { worker: true } } } }>>>[number];
-
-function ShiftTable({ shifts }: { shifts: Row[] }) {
-  if (shifts.length === 0) return <p className="px-4 py-6 text-sm text-zinc-500">No shifts.</p>;
+function ShiftTable({ shifts, empty }: { shifts: Row[]; empty?: React.ReactNode }) {
+  if (shifts.length === 0) return <Card className="p-0">{empty ?? <p className="px-4 py-6 text-sm text-muted">No shifts.</p>}</Card>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs uppercase text-zinc-500">
-          <tr>
-            <th className="px-4 py-2">When</th>
-            <th className="px-4 py-2">Role</th>
-            <th className="px-4 py-2">Status</th>
-            <th className="px-4 py-2">Worker</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {shifts.map((x) => {
-            const [label, tone] = STATUS[x.status];
-            const b = x.bookings[0];
-            return (
-              <tr key={x.id} className="border-t border-black/5">
-                <td className="px-4 py-2 whitespace-nowrap">{fmtShift(x.startsAt, x.endsAt)}</td>
-                <td className="px-4 py-2">{ROLE_LABELS[x.role]}</td>
-                <td className="px-4 py-2">
+    <Card className="p-0">
+      <ul className="divide-y divide-line">
+        {shifts.map((x) => {
+          const [label, tone] = STATUS[x.status];
+          const b = x.bookings[0];
+          return (
+            <li key={x.id}>
+              <Link href={`/facility/shifts/${x.id}`} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-surface sm:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.6fr)_auto]">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{fmtShift(x.startsAt, x.endsAt)}</span>
+                  <span className="block text-[13px] text-muted">{ROLE_LABELS[x.role]}</span>
+                </span>
+                <span className="flex items-center gap-3 justify-self-end sm:justify-self-start">
                   <Pill tone={tone}>{label}</Pill>
-                </td>
-                <td className="px-4 py-2">{b?.worker.name ?? "—"}</td>
-                <td className="px-4 py-2 text-right">
-                  <Link href={`/facility/shifts/${x.id}`} className="font-semibold text-brand-700">
-                    {x.status === "OPEN" ? "See matches" : "View"}
-                  </Link>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  <span className="hidden sm:inline"><Stages status={x.status} /></span>
+                </span>
+                <span className="col-span-2 truncate text-[13px] text-muted sm:col-span-1 sm:text-sm sm:text-ink">{b?.worker.name ?? (x.status === "OPEN" ? "No one yet" : "")}</span>
+                <span className="hidden items-center gap-1 text-sm font-medium text-accent-ink sm:flex">
+                  {x.status === "OPEN" ? "See matches" : "View"}
+                  <Icon name="chevronRight" size={16} className="transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

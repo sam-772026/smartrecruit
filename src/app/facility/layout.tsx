@@ -9,7 +9,11 @@ export default async function FacilityLayout({ children }: { children: React.Rea
   const f = await db.facility.findUnique({ where: { id: s.id } });
   if (!f) redirect("/");
   return (
-    <StaffShell title={f.name} subtitle={`Facility portal · ${SETTING_LABELS[f.setting]}`} nav={[["/facility", "Shifts"], ["/facility/new", "Post a shift"], ["/facility/profile", "Residents"]]}>
+    <StaffShell title={f.name} subtitle={`Facility portal · ${SETTING_LABELS[f.setting]}`} nav={[
+        { href: "/facility", label: "Shifts", icon: "calendar" },
+        { href: "/facility/new", label: "Post a shift", icon: "plus" },
+        { href: "/facility/profile", label: "Residents", icon: "users" },
+      ]}>
       {children}
     </StaffShell>
   );

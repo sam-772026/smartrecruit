@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/session";
 import { ROLE_LABELS } from "@/lib/compliance";
 import { SKILL_LABELS } from "@/lib/matching";
 import { sydneyAt } from "@/lib/time";
-import { Button, Card } from "@/components/ui";
+import { Button, Card, fieldClass, textareaClass } from "@/components/ui";
 import { postShift } from "../../actions";
 
 const LANGUAGES = ["Arabic", "Cantonese", "Greek", "Hindi", "Italian", "Korean", "Mandarin", "Punjabi", "Tagalog", "Vietnamese"];
@@ -13,12 +13,12 @@ export default async function NewShift() {
   const f = await db.facility.findUniqueOrThrow({ where: { id: s.id } });
   const roles = f.setting === "NDIS" ? (["DISABILITY_SUPPORT"] as const) : (["PERSONAL_CARE", "DISABILITY_SUPPORT"] as const);
   const tomorrow = sydneyAt(new Date(), 1, 12).toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
-  const field = "mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm";
+  const field = fieldClass;
 
   return (
     <Card className="mx-auto max-w-2xl">
-      <h1 className="mb-1 text-lg font-semibold">Post a shift</h1>
-      <p className="mb-4 text-sm text-zinc-600">Only workers whose checks are current for this shift will be shown to you.</p>
+      <h1 className="mb-1 text-[22px] font-semibold tracking-tight">Post a shift</h1>
+      <p className="mb-4 text-sm text-muted">Only workers whose checks are current for this shift will be shown to you.</p>
       <form action={postShift} className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium sm:col-span-2">
           Role
@@ -62,7 +62,7 @@ export default async function NewShift() {
               <option key={l}>{l}</option>
             ))}
           </select>
-          <span className="mt-1 block text-xs font-normal text-zinc-500">Ranks speakers higher. Never filters anyone out.</span>
+          <span className="mt-1 block text-xs font-normal text-muted">Ranks speakers higher. Never filters anyone out.</span>
         </label>
         <label className="text-sm font-medium">
           Base hourly rate ($)
@@ -73,7 +73,7 @@ export default async function NewShift() {
         </label>
         <label className="text-sm font-medium sm:col-span-2">
           Notes for the worker
-          <textarea name="notes" rows={2} className={field} placeholder="Wing, parking, who to ask for" />
+          <textarea name="notes" rows={2} className={textareaClass} placeholder="Wing, parking, who to ask for" />
         </label>
         <div className="sm:col-span-2">
           <Button type="submit">Post and see matches</Button>

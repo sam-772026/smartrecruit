@@ -2,7 +2,14 @@ import { StaffShell } from "./StaffShell";
 
 export function OpsShell({ who, children }: { who: string; children: React.ReactNode }) {
   return (
-    <StaffShell title={`Review queue · ${who}`} subtitle="Ops" nav={[["/ops", "Queue"], ["/ops?view=done", "Done today"]]}>
+    <StaffShell
+      title="Review queue"
+      subtitle={`CareMatch ops · ${who}`}
+      nav={[
+        { href: "/ops", label: "Open items", icon: "inbox" },
+        { href: "/ops?view=done", label: "Done today", icon: "checkCircle" },
+      ]}
+    >
       {children}
     </StaffShell>
   );

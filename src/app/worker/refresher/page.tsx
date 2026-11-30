@@ -5,7 +5,7 @@ import { CREDENTIAL_LABELS, type CredentialType } from "@/lib/compliance";
 import { RENEWABLE, refresherBlocker } from "@/lib/alerts";
 import { fmtDay, fmtShift } from "@/lib/time";
 import { WorkerSubpage } from "@/components/WorkerSubpage";
-import { Button, Card, Pill, SectionTitle } from "@/components/ui";
+import { Button, Card, Pill, SectionTitle, Notice } from "@/components/ui";
 import { bookRefresherSession, cancelRefresherBooking } from "../m3-actions";
 
 export const dynamic = "force-dynamic";
@@ -27,21 +27,21 @@ export default async function RefresherPage({ searchParams }: { searchParams: Pr
 
   return (
     <WorkerSubpage title={`${CREDENTIAL_LABELS[type]} refresher`}>
-      {sp.booked && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">You&apos;re booked in. Reminders for this credential are paused while you&apos;re booked.</p>}
-      {sp.error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900">{sp.error}</p>}
+      {sp.booked && <Notice tone="green">You&apos;re booked in. Reminders for this credential are paused while you&apos;re booked.</Notice>}
+      {sp.error && <Notice tone="red">{sp.error}</Notice>}
       <Card className="text-sm">
         <p className="font-semibold">{course.course}</p>
-        <p className="text-zinc-600">Run by your RTO at the campus. Renews your {CREDENTIAL_LABELS[type]} for {course.months >= 12 ? `${course.months / 12} year${course.months > 12 ? "s" : ""}` : `${course.months} months`}.</p>
-        {cred?.expiresAt && <p className="mt-1 text-zinc-600">Your current one expires {fmtDay(cred.expiresAt)}.</p>}
+        <p className="text-muted">Run by your RTO at the campus. Renews your {CREDENTIAL_LABELS[type]} for {course.months >= 12 ? `${course.months / 12} year${course.months > 12 ? "s" : ""}` : `${course.months} months`}.</p>
+        {cred?.expiresAt && <p className="mt-1 text-muted">Your current one expires {fmtDay(cred.expiresAt)}.</p>}
       </Card>
 
       {current && (
-        <Card className="ring-2 ring-brand-500">
+        <Card className="ring-2 ring-accent">
           <SectionTitle>Your booking</SectionTitle>
           <p className="text-sm font-semibold">{fmtShift(current.session.startsAt, current.session.endsAt)}</p>
-          <p className="text-sm text-zinc-600">{current.session.location}</p>
+          <p className="text-sm text-muted">{current.session.location}</p>
           {cred?.expiresAt && current.session.startsAt > cred.expiresAt && (
-            <p className="mt-1 text-xs text-amber-800">This is after your current one expires, so you can&apos;t take shifts that need it in between.</p>
+            <p className="mt-1 text-xs text-warn">This is after your current one expires, so you can&apos;t take shifts that need it in between.</p>
           )}
           <form action={cancelRefresherBooking} className="mt-3">
             <input type="hidden" name="bookingId" value={current.id} />
@@ -51,7 +51,7 @@ export default async function RefresherPage({ searchParams }: { searchParams: Pr
       )}
 
       <SectionTitle>Upcoming sessions</SectionTitle>
-      {sessions.length === 0 && <Card><p className="text-sm text-zinc-600">No sessions scheduled yet. The RTO adds new dates every month.</p></Card>}
+      {sessions.length === 0 && <Card><p className="text-sm text-muted">No sessions scheduled yet. The RTO adds new dates every month.</p></Card>}
       <div className="space-y-2">
         {sessions.map((x) => {
           const taken = x.bookings.filter((b) => b.status === "BOOKED").length;
@@ -63,7 +63,7 @@ export default async function RefresherPage({ searchParams }: { searchParams: Pr
             <Card key={x.id} className="flex items-center justify-between gap-3 p-3">
               <div className="text-sm">
                 <p className="font-medium">{fmtShift(x.startsAt, x.endsAt)}</p>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   {left > 0 ? `${left} of ${x.capacity} places left` : "Full"}
                   {late ? " · after your expiry date" : ""}
                 </p>
