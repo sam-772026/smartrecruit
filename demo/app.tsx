@@ -23,7 +23,7 @@ import {
   BadgeBlock, FacilityResidents, ProfileEdit, ReferenceBlock, ReferenceRequest, RefresherFlow, RtoBadges, RtoReferences, RtoRefreshers,
   SupervisorForm, WorkerAlerts, bookedRefresher, unreadCount,
 } from "./m3";
-import { AddCheck, OpsConsole, RtoImport, RtoOutcomes, addableFor, openTask, queueSize } from "./m4";
+import { AddCheck, OpsConsole, RtoImportTabs, RtoOutcomes, addableFor, openTask, queueSize } from "./m4";
 import { reviewReason } from "../src/lib/ai/rubric";
 
 type Who = { kind: "home" } | { kind: "worker"; id: string } | { kind: "facility"; id: string } | { kind: "rto" } | { kind: "ops" } | { kind: "supervisor"; refId: string };
@@ -736,7 +736,7 @@ function RtoConsole(ctx: Ctx) {
         {tab === "badges" && <RtoBadges db={ctx.db} update={ctx.update} />}
         {tab === "references" && <RtoReferences db={ctx.db} update={ctx.update} openSupervisor={(refId) => ctx.go({ kind: "supervisor", refId })} />}
         {tab === "refreshers" && <RtoRefreshers db={ctx.db} update={ctx.update} />}
-        {tab === "import" && <RtoImport db={ctx.db} update={ctx.update} />}
+        {tab === "import" && <RtoImportTabs db={ctx.db} update={ctx.update} />}
         {tab === "outcomes" && <RtoOutcomes db={ctx.db} />}
       </main>
     </div>

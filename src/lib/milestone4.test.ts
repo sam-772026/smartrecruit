@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_RESULTS_CSV } from "./integrations/sample-import";
+import { SAMPLE_CHECKS_CSV } from "./integrations/sample-import";
+import { checkTypeFor, parseCheckRecords, planCheckImport } from "./integrations/checks-import";
 import { CHECK_RULES, validateCheck } from "./integrations/checks";
 import { parseCsv, parseStudentRecords, planImport } from "./integrations/sms-import";
 import { credentialDecisionErrors, dueAt, interviewDecisionErrors, queueOrder, slaState } from "./ops";
@@ -145,5 +147,37 @@ describe("sample import file", () => {
     const ana = r.students.find((s) => s.studentId === "S1013")!;
     expect([...ana.refreshers.keys()].sort()).toEqual(["CPR", "FIRST_AID"]);
     expect(r.students.find((s) => s.studentId === "S1009")!.units).toEqual(new Set(["CHCCCS038", "CHCCOM005"]));
+  });
+});
+
+describe("check records from the in-house system", () => {
+  const now = new Date("2026-12-01T00:00:00Z");
+  it("reads the sample and maps check names", () => {
+    const r = parseCheckRecords(SAMPLE_CHECKS_CSV);
+    expect(r.records.map((x) => x.type)).toEqual([
+      "NDIS_SCREENING", "POLICE_CHECK", "FLU_VACCINE", "MANUAL_HANDLING", "FIRST_AID", "NDIS_SCREENING", "CPR", "NDIS_SCREENING",
+    ]);
+    expect(r.untracked).toEqual([{ name: "COVID-19 vaccination", rows: 1 }]);
+    expect(r.records[0].number).toBe("1-JT48213");
+    expect(checkTypeFor("HLTAID009 Provide CPR")).toBe("CPR");
+  });
+
+  it("trusts RTO courses, sends clearances to ops, and never duplicates", () => {
+    const { records } = parseCheckRecords(SAMPLE_CHECKS_CSV);
+    const workers = [
+      { id: "j", studentId: "S1009", name: "Josh", unitsCompleted: [], credentials: [] },
+      { id: "g", studentId: "S1010", name: "Grace", unitsCompleted: [], credentials: [{ type: "FIRST_AID", status: "VERIFIED", number: null, expiresAt: new Date("2028-01-01") }] },
+      { id: "s", studentId: "S1011", name: "Sione", unitsCompleted: [], credentials: [{ type: "NDIS_SCREENING", status: "PENDING", number: "1-ST90021", expiresAt: null }] },
+      { id: "n", studentId: "S1000", name: "Nikos", unitsCompleted: ["HLTWHS005"], credentials: [] },
+    ];
+    expect(planCheckImport(records, workers, now).map((p) => `${p.record.studentId}:${p.action}`)).toEqual([
+      "S1009:add-pending", "S1009:add-pending", "S1009:add-verified", "S1009:add-unit",
+      "S1010:add-verified", "S1011:have-it", "S1000:expired", "S1099:no-student",
+    ]);
+  });
+
+  it("rejects files without the columns it needs", () => {
+    expect(parseCheckRecords("Name,Expiry\nA,01/01/2027").errors[0].message).toMatch(/student ID/);
+    expect(parseCheckRecords("Student ID,Expiry\nS1,01/01/2027").errors[0].message).toMatch(/which check/);
   });
 });

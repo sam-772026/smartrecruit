@@ -7,7 +7,8 @@ import { CREDENTIAL_LABELS, type CredentialType } from "../src/lib/compliance";
 import { CHECK_RULES, WORKER_ADDABLE, normaliseNumber, validateCheck } from "../src/lib/integrations/checks";
 import { KIND_LABELS, credentialDecisionErrors, dueAt, interviewDecisionErrors, queueOrder, slaState, type ReviewBand, type TaskKind } from "../src/lib/ops";
 import { parseStudentRecords, planImport, type PlannedChange } from "../src/lib/integrations/sms-import";
-import { SAMPLE_RESULTS_CSV } from "../src/lib/integrations/sample-import";
+import { SAMPLE_CHECKS_CSV, SAMPLE_RESULTS_CSV } from "../src/lib/integrations/sample-import";
+import { parseCheckRecords, planCheckImport, type PlannedCheck } from "../src/lib/integrations/checks-import";
 import { computeOutcomes, outcomesCsv } from "../src/lib/outcomes";
 import { BAND_LABELS, QUESTIONS, type InterviewResult, type InterviewRole } from "../src/lib/ai/rubric";
 import { readiness } from "../src/lib/compliance";
@@ -485,7 +486,7 @@ export function RtoImport({ db, update }: { db: Db; update: Update }) {
           <li>Records first aid (HLTAID011) and CPR (HLTAID009) you issued, so expiry alerts stop.</li>
           <li>Creates students who aren&apos;t in CareMatch yet. It never deletes anyone.</li>
         </ul>
-        <p className="mt-3">A direct connection to aXcelerate, VETtrak or Wisenet can replace this once we know which system you use.</p>
+        <p className="mt-3">Reads VETtrak&apos;s results export. A direct VETtrak connection can replace this upload later.</p>
       </Card>
     </div>
   );
@@ -577,3 +578,117 @@ export function RtoOutcomes({ db }: { db: Db }) {
 }
 
 export const queueSize = (db: Db) => db.reviewTasks.filter((t) => t.status === "OPEN").length;
+
+// ---------- RTO: check records from the in-house system ----------
+const CHECK_ACTION = {
+  "add-verified": ["green", "Add as verified"], "add-pending": ["blue", "Add, ops confirms"], "add-unit": ["green", "Add unit HLTWHS005"],
+  "have-it": ["grey", "Already have it"], expired: ["amber", "Expired, skipped"], "no-student": ["red", "Student not found"],
+} as const;
+
+export function RtoChecksImport({ db, update }: { db: Db; update: Update }) {
+  const [text, setText] = useState("");
+  const [preview, setPreview] = useState<{ plan: PlannedCheck[]; errors: { line: number; message: string }[]; untracked: { name: string; rows: number }[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const run = () => {
+    const parsed = parseCheckRecords(text);
+    if (!parsed.records.length && !parsed.untracked.length) { setError(parsed.errors[0]?.message ?? "No checks found."); return; }
+    setError(null);
+    setPreview({ plan: planCheckImport(parsed.records, db.workers, new Date()), errors: parsed.errors, untracked: parsed.untracked });
+  };
+  const apply = () => {
+    const c = { verified: 0, toOps: 0, units: 0 };
+    update((d) => {
+      for (const p of planCheckImport(parseCheckRecords(text).records, d.workers, new Date())) {
+        const w = d.workers.find((x) => x.id === p.workerId);
+        if (!w) continue;
+        if (p.action === "add-unit") { if (!w.unitsCompleted.includes("HLTWHS005")) w.unitsCompleted.push("HLTWHS005"); c.units++; continue; }
+        if (p.action !== "add-verified" && p.action !== "add-pending") continue;
+        const type = p.record.type as CredentialType;
+        const verified = p.action === "add-verified";
+        const id = uid();
+        w.credentials.push({ id, type, status: verified ? "VERIFIED" : "PENDING", number: p.record.number, issuedAt: p.record.issuedAt, expiresAt: p.record.expiresAt, verifiedBy: verified ? "RTO record" : null, addedBy: "rto import", createdAt: new Date() });
+        if (verified) c.verified++;
+        else { openTask(d, "CREDENTIAL", id, w.id, `${CREDENTIAL_LABELS[type]} from RTO records to confirm`); c.toOps++; }
+      }
+    });
+    setDone(`${c.verified} added as verified RTO records, ${c.toOps} sent to the review queue${c.units ? `, ${c.units} manual handling unit added` : ""}. Open the review queue from the home screen to confirm them.`);
+    setPreview(null); setText("");
+  };
+  const changes = preview?.plan.filter((p) => p.action.startsWith("add")).length ?? 0;
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <div className="space-y-4 lg:col-span-2">
+        {done && <Banner tone="green">Checks imported: {done}</Banner>}
+        {error && <Banner tone="red">{error}</Banner>}
+        {!preview ? (
+          <Card className="space-y-3 text-sm">
+            <label className="block font-medium">Paste a CSV export from your in-house records system
+              <textarea rows={9} value={text} onChange={(e) => setText(e.target.value)} className={`${field} font-mono text-xs`} placeholder="Student ID,Student,Check,Reference,Issued,Expiry" />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Btn disabled={!text.trim()} onClick={run}>Preview checks</Btn>
+              <Btn variant="secondary" onClick={() => { setText(SAMPLE_CHECKS_CSV); setDone(null); }}>Try the sample file</Btn>
+            </div>
+          </Card>
+        ) : (
+          <>
+            <Card>
+              <p className="text-sm text-zinc-600">Read {preview.plan.length} checks. <b>{changes}</b> will be added. Nothing has been saved yet.</p>
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="text-xs text-zinc-500"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Check</th><th className="pr-3">Reference</th><th className="pr-3">Expiry</th><th>What happens</th></tr></thead>
+                  <tbody>{preview.plan.map((p) => (
+                    <tr key={p.record.line} className="border-t border-zinc-100 align-top">
+                      <td className="py-2 pr-3"><div className="font-medium">{p.workerName ?? p.record.name}</div><div className="text-xs text-zinc-500">{p.record.studentId}</div></td>
+                      <td className="pr-3 pt-2">{p.record.rawType}</td>
+                      <td className="pr-3 pt-2 font-mono text-xs">{p.record.number ?? ""}</td>
+                      <td className="pr-3 pt-2 text-xs">{p.record.expiresAt ? fmtDay(p.record.expiresAt) : "None"}</td>
+                      <td className="pt-2"><Pill tone={CHECK_ACTION[p.action][0]}>{CHECK_ACTION[p.action][1]}</Pill></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </Card>
+            {(preview.errors.length > 0 || preview.untracked.length > 0) && (
+              <Card className="border-amber-200 bg-amber-50 text-sm">
+                <p className="font-semibold">Not imported</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {preview.untracked.map((u) => <li key={u.name}>{u.name}: {u.rows} {u.rows === 1 ? "row" : "rows"}. CareMatch doesn&apos;t track this yet.</li>)}
+                  {preview.errors.map((e, i) => <li key={i}>Line {e.line}: {e.message}</li>)}
+                </ul>
+              </Card>
+            )}
+            <div className="flex gap-2">
+              <Btn disabled={changes === 0} onClick={apply}>Add {changes} {changes === 1 ? "check" : "checks"}</Btn>
+              <Btn variant="ghost" onClick={() => setPreview(null)}>Start again</Btn>
+            </div>
+          </>
+        )}
+      </div>
+      <Card className="h-fit text-sm text-zinc-600">
+        <p className="font-semibold text-zinc-900">How checks are imported</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>First aid, CPR and vaccinations you recorded go straight into the wallet as verified RTO records.</li>
+          <li>NDIS screening, police checks, WWCC, AHPRA and visas go to the review queue. Ops confirms each one on the official register, because a clearance can change after you recorded it.</li>
+          <li>Manual handling is added as unit HLTWHS005.</li>
+          <li>Expired checks, checks already in CareMatch and students not yet imported are skipped. Nothing is ever removed.</li>
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+export function RtoImportTabs({ db, update }: { db: Db; update: Update }) {
+  const [src, setSrc] = useState<"students" | "checks">("students");
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2 text-sm">
+        {([["students", "Units and placement (VETtrak)"], ["checks", "Checks (in-house system)"]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setSrc(k)} className={`rounded-full px-3 py-1 ${src === k ? "bg-brand-600 text-white" : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"}`}>{l}</button>
+        ))}
+      </div>
+      {src === "students" ? <RtoImport db={db} update={update} /> : <RtoChecksImport db={db} update={update} />}
+    </div>
+  );
+}

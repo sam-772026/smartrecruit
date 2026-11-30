@@ -98,6 +98,10 @@ npm run demo:build                      # writes demo/dist/carematch-demo.html (
 - **Student import** (`/rto/import`): CSV from any student management system, as a student list or a results list
   (AVETMISS outcome 20, 51 or 60 counts as complete). Preview first; applying only adds units, raises placement hours,
   records first aid and CPR issued by the RTO, and creates new students. It never deletes. Each change is audited.
+- **Check records import** (`/rto/import?source=checks`, `src/lib/integrations/checks-import.ts`): one row per check from the
+  RTO's in-house records system. First aid, CPR, vaccinations and code of conduct arrive verified as RTO records; NDIS
+  screening, police checks, WWCC, AHPRA and visas arrive pending and open an ops task to confirm on the official register.
+  Manual handling adds unit HLTWHS005. Expired checks, checks already held and unknown students are skipped.
 - **Outcomes** (`/rto/outcomes`, CSV at `/api/rto/outcomes.csv`): fill rate and graduates working within 30 days against the
   pilot targets (70% and 50%), time to fill, days to first shift, repeat bookings, renewals and rehire rate, by cohort and
   per student. The CSV is safe to open in Excel (no formula injection).

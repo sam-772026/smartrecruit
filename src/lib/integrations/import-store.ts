@@ -2,6 +2,9 @@ import "server-only";
 import { db } from "../db";
 import { audit } from "../data";
 import { parseStudentRecords, planImport, type PlannedChange } from "./sms-import";
+import { parseCheckRecords, planCheckImport } from "./checks-import";
+import { openTask } from "../review";
+import { CREDENTIAL_LABELS, type CredentialType } from "../compliance";
 
 export const MAX_IMPORT_CHARS = 2_000_000;
 
@@ -68,3 +71,42 @@ const summary = (p: PlannedChange) => ({
   placementHours: p.placementHours,
   renewals: p.renewals.map((r) => ({ type: r.type, expiresAt: r.expiresAt.toISOString().slice(0, 10) })),
 });
+
+// ---------- Check records from the RTO's in-house system ----------
+
+export async function previewChecks(text: string, now = new Date()) {
+  const parsed = parseCheckRecords(text);
+  const workers = await db.worker.findMany({
+    select: { id: true, studentId: true, name: true, unitsCompleted: true, credentials: { select: { type: true, status: true, number: true, expiresAt: true } } },
+  });
+  return { parsed, plan: planCheckImport(parsed.records, workers, now) };
+}
+
+/** Applies a check import. RTO courses go in verified; clearances go to the ops queue to confirm. */
+export async function applyChecks(text: string, actor: string, now = new Date()) {
+  const { parsed, plan } = await previewChecks(text, now);
+  const counts = { verified: 0, toOps: 0, units: 0, skipped: 0 };
+  for (const p of plan) {
+    const r = p.record;
+    if (p.action === "add-unit") {
+      const w = await db.worker.findUniqueOrThrow({ where: { id: p.workerId! } });
+      if (!w.unitsCompleted.includes("HLTWHS005")) await db.worker.update({ where: { id: w.id }, data: { unitsCompleted: [...w.unitsCompleted, "HLTWHS005"] } });
+      await audit(actor, "checks-import.unit", `worker:${w.id}`, { unit: "HLTWHS005", from: r.rawType, studentId: r.studentId });
+      counts.units++;
+    } else if (p.action === "add-verified" || p.action === "add-pending") {
+      const type = r.type as CredentialType;
+      const verified = p.action === "add-verified";
+      const c = await db.credential.create({
+        data: {
+          workerId: p.workerId!, type, status: verified ? "VERIFIED" : "PENDING", number: r.number, issuedAt: r.issuedAt, expiresAt: r.expiresAt,
+          verifiedBy: verified ? "RTO record" : null, addedBy: "rto import", state: type === "WWCC" ? "NSW" : null,
+        },
+      });
+      if (!verified) await openTask(db, "CREDENTIAL", c.id, p.workerId!, `${CREDENTIAL_LABELS[type]} from RTO records to confirm`, now);
+      await audit(actor, `checks-import.${verified ? "verified" : "pending"}`, `credential:${c.id}`, { type, studentId: r.studentId });
+      if (verified) counts.verified++;
+      else counts.toOps++;
+    } else counts.skipped++;
+  }
+  return { counts, errors: parsed.errors.length };
+}
