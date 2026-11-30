@@ -1,0 +1,199 @@
+// CareMatch pilot data model. Phase 1: matching only, the facility employs the worker.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PERSONAL_CARE      // aged care personal care worker
+  DISABILITY_SUPPORT // NDIS disability support worker
+  ENROLLED_NURSE
+  REGISTERED_NURSE
+}
+
+enum Setting {
+  AGED_CARE
+  NDIS
+  COMMUNITY
+}
+
+enum VisaType {
+  CITIZEN
+  PERMANENT_RESIDENT
+  STUDENT
+  OTHER_WORK_VISA
+}
+
+enum PipelineStage {
+  ENROLLED
+  PLACEMENT
+  JOB_READY
+  ACTIVE
+  EMPLOYED
+}
+
+enum CredentialType {
+  NDIS_SCREENING
+  POLICE_CHECK
+  WWCC
+  AHPRA
+  VISA_WORK_RIGHTS
+  FIRST_AID
+  CPR
+  FLU_VACCINE
+  CODE_OF_CONDUCT
+}
+
+enum CredentialStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ShiftStatus {
+  OPEN
+  OFFERED
+  BOOKED
+  CANCELLED
+}
+
+enum BookingStatus {
+  OFFERED
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+model Cohort {
+  id        String   @id @default(cuid())
+  course    String   // e.g. CHC33021 Certificate III in Individual Support
+  intake    String   // e.g. "2026 T2"
+  // Student visa holders are uncapped during scheduled course breaks.
+  breakStart DateTime?
+  breakEnd   DateTime?
+  workers   Worker[]
+}
+
+model Worker {
+  id              String        @id @default(cuid())
+  name            String
+  email           String        @unique
+  phone           String
+  studentId       String?       @unique
+  cohortId        String?
+  cohort          Cohort?       @relation(fields: [cohortId], references: [id])
+  stage           PipelineStage @default(ENROLLED)
+  suburb          String
+  lat             Float
+  lng             Float
+  visaType        VisaType      @default(CITIZEN)
+  qualifiedRoles  Role[]
+  unitsCompleted  String[]      // unit codes, imported from the student management system
+  placementHours  Int           @default(0)
+  // Self-declared and optional; only ever used to add a positive match.
+  languages       String[]
+  interviewDone   Boolean       @default(false)
+  videoIntroDone  Boolean       @default(false)
+  graduatedAt     DateTime?
+  createdAt       DateTime      @default(now())
+
+  credentials     Credential[]
+  badges          Badge[]
+  bookings        Booking[]
+  favouritedBy    Favourite[]
+}
+
+model Credential {
+  id         String           @id @default(cuid())
+  workerId   String
+  worker     Worker           @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  type       CredentialType
+  status     CredentialStatus @default(PENDING)
+  number     String?
+  state      String?          // issuing state, for WWCC
+  issuedAt   DateTime?
+  expiresAt  DateTime?
+  verifiedBy String?          // ops reviewer or "RTO record"
+  createdAt  DateTime         @default(now())
+
+  @@index([workerId, type])
+}
+
+// Trainer-verified practical skill.
+model Badge {
+  id          String   @id @default(cuid())
+  workerId    String
+  worker      Worker   @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  skill       String   // tag, e.g. "dementia-care", "hoist"
+  label       String
+  trainerName String
+  verifiedAt  DateTime
+}
+
+model Facility {
+  id         String      @id @default(cuid())
+  name       String
+  setting    Setting
+  suburb     String
+  lat        Float
+  lng        Float
+  shifts     Shift[]
+  favourites Favourite[]
+}
+
+model Shift {
+  id               String      @id @default(cuid())
+  facilityId       String
+  facility         Facility    @relation(fields: [facilityId], references: [id])
+  role             Role
+  setting          Setting
+  startsAt         DateTime
+  endsAt           DateTime
+  skills           String[]    // skill tags wanted
+  involvesChildren Boolean     @default(false)
+  language         String?     // requested language, positive match only
+  hourlyRate       Decimal     @db.Decimal(8, 2)
+  notes            String?
+  status           ShiftStatus @default(OPEN)
+  createdAt        DateTime    @default(now())
+  bookings         Booking[]
+}
+
+model Booking {
+  id         String        @id @default(cuid())
+  shiftId    String
+  shift      Shift         @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  workerId   String
+  worker     Worker        @relation(fields: [workerId], references: [id])
+  status     BookingStatus @default(OFFERED)
+  matchScore Int
+  reasons    String[]
+  createdAt  DateTime      @default(now())
+  respondedAt DateTime?
+
+  @@index([workerId, status])
+}
+
+model Favourite {
+  facilityId String
+  facility   Facility @relation(fields: [facilityId], references: [id])
+  workerId   String
+  worker     Worker   @relation(fields: [workerId], references: [id])
+
+  @@id([facilityId, workerId])
+}
+
+// Every compliance decision and booking action is logged.
+model AuditEvent {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  actor     String
+  action    String
+  subject   String
+  detail    Json?
+}

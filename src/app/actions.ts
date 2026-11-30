@@ -1,0 +1,148 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { audit, loadWorker, toMatchShift, toMatchWorker } from "@/lib/data";
+import { checkEligibility } from "@/lib/compliance";
+import { scoreWorker } from "@/lib/matching";
+import { clearSession, requireSession, setSession } from "@/lib/session";
+import { parseSydneyLocal } from "@/lib/time";
+import type { Role } from "@prisma/client";
+
+export async function signIn(formData: FormData) {
+  const kind = String(formData.get("kind")) as "worker" | "facility" | "rto";
+  const id = String(formData.get("id") ?? "rto");
+  await setSession({ kind, id });
+  redirect(`/${kind}`);
+}
+
+export async function signOut() {
+  await clearSession();
+  redirect("/");
+}
+
+/** Re-check compliance at the moment of booking: a credential may have lapsed since the shortlist. */
+async function assertEligible(workerId: string, shiftId: string) {
+  const [worker, shift] = await Promise.all([loadWorker(workerId), db.shift.findUnique({ where: { id: shiftId }, include: { facility: true } })]);
+  if (!worker || !shift) throw new Error("Not found");
+  const blockers = checkEligibility(toMatchWorker(worker, shift.facilityId), toMatchShift(shift));
+  return { worker, shift, blockers };
+}
+
+// ---- Facility ----
+
+export async function postShift(formData: FormData) {
+  const s = await requireSession("facility");
+  const facility = await db.facility.findUniqueOrThrow({ where: { id: s.id } });
+  const date = String(formData.get("date"));
+  const start = parseSydneyLocal(`${date}T${formData.get("start")}`);
+  let end = parseSydneyLocal(`${date}T${formData.get("end")}`);
+  if (end <= start) end = new Date(end.getTime() + 86_400_000); // overnight shift
+  const shift = await db.shift.create({
+    data: {
+      facilityId: facility.id,
+      setting: facility.setting,
+      role: String(formData.get("role")) as Role,
+      startsAt: start,
+      endsAt: end,
+      skills: formData.getAll("skills").map(String),
+      involvesChildren: formData.get("children") === "on",
+      language: String(formData.get("language") || "") || null,
+      hourlyRate: Number(formData.get("rate") || 38.5),
+      notes: String(formData.get("notes") || "") || null,
+    },
+  });
+  await audit(`facility:${facility.id}`, "shift.posted", `shift:${shift.id}`);
+  redirect(`/facility/shifts/${shift.id}`);
+}
+
+export async function offerShift(formData: FormData) {
+  const s = await requireSession("facility");
+  const shiftId = String(formData.get("shiftId"));
+  const workerId = String(formData.get("workerId"));
+  const { worker, shift, blockers } = await assertEligible(workerId, shiftId);
+  if (shift.facilityId !== s.id) throw new Error("Not your shift");
+  if (blockers.length) {
+    await audit(`facility:${s.id}`, "booking.blocked", `shift:${shiftId}`, { workerId, blockers: blockers.map((b) => b.message) });
+    redirect(`/facility/shifts/${shiftId}?blocked=1`);
+  }
+  if (shift.status !== "OPEN") redirect(`/facility/shifts/${shiftId}`);
+  const m = scoreWorker(toMatchWorker(worker, shift.facilityId), toMatchShift(shift), new Date());
+  await db.$transaction([
+    db.booking.create({ data: { shiftId, workerId, status: "OFFERED", matchScore: m.score, reasons: m.reasons } }),
+    db.shift.update({ where: { id: shiftId }, data: { status: "OFFERED" } }),
+  ]);
+  await audit(`facility:${s.id}`, "booking.offered", `shift:${shiftId}`, { workerId, score: m.score });
+  revalidatePath(`/facility/shifts/${shiftId}`);
+}
+
+export async function withdrawOffer(formData: FormData) {
+  const s = await requireSession("facility");
+  const bookingId = String(formData.get("bookingId"));
+  const b = await db.booking.findUniqueOrThrow({ where: { id: bookingId }, include: { shift: true } });
+  if (b.shift.facilityId !== s.id) throw new Error("Not your shift");
+  await db.$transaction([
+    db.booking.update({ where: { id: bookingId }, data: { status: "CANCELLED" } }),
+    db.shift.update({ where: { id: b.shiftId }, data: { status: "OPEN" } }),
+  ]);
+  revalidatePath(`/facility/shifts/${b.shiftId}`);
+}
+
+export async function toggleFavourite(formData: FormData) {
+  const s = await requireSession("facility");
+  const workerId = String(formData.get("workerId"));
+  const key = { facilityId_workerId: { facilityId: s.id, workerId } };
+  const existing = await db.favourite.findUnique({ where: key });
+  if (existing) await db.favourite.delete({ where: key });
+  else await db.favourite.create({ data: { facilityId: s.id, workerId } });
+  revalidatePath("/facility", "layout");
+}
+
+// ---- Worker ----
+
+/** Worker taps "Accept" on an offer or books an open shift from their feed. */
+export async function acceptShift(formData: FormData) {
+  const s = await requireSession("worker");
+  const shiftId = String(formData.get("shiftId"));
+  const { worker, shift, blockers } = await assertEligible(s.id, shiftId);
+  if (blockers.length) {
+    await audit(`worker:${s.id}`, "booking.blocked", `shift:${shiftId}`, { blockers: blockers.map((b) => b.message) });
+    redirect(`/worker?tab=shifts&blocked=${encodeURIComponent(blockers[0].message)}`);
+  }
+  const offer = await db.booking.findFirst({ where: { shiftId, workerId: s.id, status: "OFFERED" } });
+  if (!offer && shift.status !== "OPEN") redirect("/worker?tab=shifts&taken=1");
+  const m = scoreWorker(toMatchWorker(worker, shift.facilityId), toMatchShift(shift), new Date());
+  await db.$transaction([
+    offer
+      ? db.booking.update({ where: { id: offer.id }, data: { status: "ACCEPTED", respondedAt: new Date() } })
+      : db.booking.create({ data: { shiftId, workerId: s.id, status: "ACCEPTED", matchScore: m.score, reasons: m.reasons, respondedAt: new Date() } }),
+    db.shift.update({ where: { id: shiftId }, data: { status: "BOOKED" } }),
+  ]);
+  await audit(`worker:${s.id}`, "booking.accepted", `shift:${shiftId}`);
+  redirect("/worker?booked=1");
+}
+
+export async function declineShift(formData: FormData) {
+  const s = await requireSession("worker");
+  const shiftId = String(formData.get("shiftId"));
+  const offer = await db.booking.findFirst({ where: { shiftId, workerId: s.id, status: "OFFERED" } });
+  if (offer) {
+    await db.$transaction([
+      db.booking.update({ where: { id: offer.id }, data: { status: "DECLINED", respondedAt: new Date() } }),
+      db.shift.update({ where: { id: shiftId }, data: { status: "OPEN" } }),
+    ]);
+  } else {
+    // A pass on an open shift is recorded so the feed stops showing it.
+    await db.booking.create({ data: { shiftId, workerId: s.id, status: "DECLINED", matchScore: 0, reasons: [], respondedAt: new Date() } });
+  }
+  revalidatePath("/worker");
+}
+
+export async function bookRefresher(formData: FormData) {
+  const s = await requireSession("worker");
+  const type = String(formData.get("type"));
+  // Milestone 3 connects this to the RTO's course calendar. For now it records the request.
+  await audit(`worker:${s.id}`, "renewal.requested", `credential:${type}`);
+  redirect(`/worker?tab=wallet&renewal=${type}`);
+}
