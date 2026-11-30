@@ -11,6 +11,7 @@ import { runExpiryAlerts } from "../src/lib/alerts-job";
 import { unitForSkill } from "../src/lib/badges";
 import { openTask } from "../src/lib/review";
 import { QUESTIONS, VIDEO_PROMPTS, SAMPLE_ANSWERS, SAMPLE_TRANSCRIPTS, interviewBand, interviewScore, reviewReason, type InterviewRole } from "../src/lib/ai/rubric";
+import { seedHiring } from "./seed-hiring";
 
 
 const db = new PrismaClient();
@@ -301,6 +302,7 @@ async function main() {
   }
 
   const sentAlerts = await runExpiryAlerts(db, now);
+  await seedHiring(db, now);
 
   console.log(`Seeded ${workers.length} workers, 3 facilities, ${open.length} open shifts, ${sentAlerts} expiry alerts.`);
 }

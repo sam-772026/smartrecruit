@@ -113,3 +113,24 @@ stored as an `AnswerClip`; the worker checks and corrects its transcript, and on
 video. Clips are visible to the worker, RTO staff and ops reviewers (`/api/interview/clip/<id>`), never facilities. After
 scoring, the worker can delete their recordings; the transcripts stay as their answers. Captions are stand-ins until
 Amazon Transcribe is connected in milestone 5.
+
+## Staff hiring: custom role interviews (`src/lib/hiring/`, `/rto/hiring`, `/apply/[token]`)
+
+For the RTO's own job openings, such as an office administrator. Not part of the worker flow.
+
+- RTO staff create a role from the office administrator template, then edit the questions, the "strong answer covers"
+  points and a weighted rubric (essential, important, nice to have). Questions and rubric lock once a candidate starts,
+  so every candidate is scored the same way; "Make a copy" starts a new version.
+- Staff invite a shortlisted candidate by name and email and get a private link (only its hash is stored). No account needed.
+- The candidate reads a collection notice (AI use, words only, a person decides, stored in Australia, retention period,
+  contact for adjustments), agrees, then answers by typing or video. Video answers are transcribed and the candidate
+  checks the text; only that text is scored. Until Amazon Transcribe is switched on, the candidate types a short version.
+  Candidates can change answers before submitting, or withdraw and delete everything.
+- Scoring uses the same `AI_PROVIDER` switch (`src/lib/hiring/scorer.ts`). The model gets only the answer text, never the
+  video, name or email. Output: a score per question and per criterion with evidence, a summary, strengths, gaps,
+  follow-up questions for the face-to-face, and a red flag (e.g. sharing private information). If the AI can't score,
+  staff read the answers themselves ("Try AI scoring again").
+- Results are ranked by weighted score. Bands (Strong match, Worth a look, Weaker match, Check answers first) are a sorting
+  aid; staff record the decision. Clip views and candidate views are audit-logged.
+- Retention: answers and recordings are deleted `retainDays` (default 180) after submitting. Schedule
+  `POST /api/cron/purge-candidates` daily with `Authorization: Bearer $CRON_SECRET`.
