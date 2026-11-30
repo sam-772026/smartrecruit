@@ -32,6 +32,10 @@ export type Booking = { id: string; shiftId: string; workerId: string; status: "
 export type Interview = { id: string; workerId: string; role: string; status: string; answers: { questionId: string; answer: string; clipId?: string }[]; result: unknown; band: string | null; reviewReason?: string | null; reviewNote?: string | null; reviewedBy?: string | null };
 export type Video = { id: string; workerId: string; promptKey: string; promptText: string; transcript: string | null; result: unknown; status: string };
 
+export type Course = import("../src/lib/upskill").CourseLike & { active: boolean };
+export type CourseEnrolment = { id: string; courseId: string; workerId: string; status: "ENROLLED" | "REQUESTED" | "COMPLETED" | "CANCELLED"; priceCents: number; tier: number; createdAt: Date };
+export type UpskillSettingsRow = import("../src/lib/upskill").Settings & { id: string };
+
 export type ReviewTask = {
   id: string; kind: "CREDENTIAL" | "INTERVIEW" | "VIDEO"; subjectId: string; workerId: string; reason: string; status: "OPEN" | "DONE";
   createdAt: Date; dueAt: Date; claimedBy: string | null; claimedAt: Date | null; outcome: string | null; note: string | null; closedBy: string | null; closedAt: Date | null;
@@ -42,6 +46,7 @@ export interface Db {
   favourites: { facilityId: string; workerId: string }[]; interviews: Interview[]; videos: Video[];
   references: Reference[]; notifications: Notice[]; refresherSessions: RefresherSession[]; refresherBookings: RefresherBooking[];
   reviewTasks: ReviewTask[];
+  courses: Course[]; courseEnrolments: CourseEnrolment[]; upskillSettings: UpskillSettingsRow[];
 }
 
 const DATE_KEYS = new Set(["startsAt", "endsAt", "expiresAt", "issuedAt", "verifiedAt", "graduatedAt", "breakStart", "breakEnd", "createdAt", "completedAt", "respondedAt", "consentAt", "deleteAfter", "submittedAt", "linkIssuedAt", "shareConsentAt", "revokedAt", "readAt", "dueAt", "claimedAt", "closedAt", "reviewedAt"]);
@@ -68,7 +73,7 @@ export function freshDb(): Db {
   return revive({ ...raw, seededAt: undefined }, delta) as unknown as Db;
 }
 
-const KEY = "carematch-demo-v3";
+const KEY = "carematch-demo-v4";
 
 export function loadDb(): Db {
   try {

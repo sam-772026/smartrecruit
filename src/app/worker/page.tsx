@@ -18,6 +18,8 @@ import { CULTURE_TAGS, SKILL_LABELS, scoreWorker } from "@/lib/matching";
 import { RENEWABLE } from "@/lib/alerts";
 import { WORKER_ADDABLE } from "@/lib/integrations/checks";
 import { daysUntil, fmtDay, fmtShift } from "@/lib/time";
+import { workerUpskill } from "@/lib/upskill-store";
+import { TIER_NAMES } from "@/lib/upskill";
 import { Button, Card, Pill, Progress, SectionTitle } from "@/components/ui";
 import { acceptShift, declineShift, signOut } from "../actions";
 import { redirect } from "next/navigation";
@@ -50,6 +52,8 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
     db.refresherBooking.findMany({ where: { workerId: worker.id, status: "BOOKED", session: { startsAt: { gt: now } } }, include: { session: true } }),
     db.placementReference.findMany({ where: { workerId: worker.id }, select: { status: true } }),
   ]);
+  const upskill = tab === "home" ? await workerUpskill(worker.id, now) : null;
+  const topCourse = upskill?.recs[0];
   const refresherFor = (type: string) => refreshers.find((b) => b.session.credentialType === type);
 
   const feed = openShifts.map((s) => {
@@ -161,6 +165,25 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                     <Progress value={visa.used} max={STUDENT_VISA_FORTNIGHT_CAP_HOURS} tone={visa.used >= 40 ? "amber" : "brand"} />
                     <p className="mt-2 text-xs text-zinc-500">We won&apos;t let you book a shift that takes you over the limit.</p>
                   </>
+                )}
+              </Card>
+            )}
+
+            {upskill && (
+              <Card>
+                <SectionTitle action={<Link href="/worker/courses" className="text-xs font-semibold text-brand-700">All courses →</Link>}>Training</SectionTitle>
+                <p className="text-sm">
+                  <b>{TIER_NAMES[upskill.tier]}</b> · {upskill.shifts} shift{upskill.shifts === 1 ? "" : "s"} in {upskill.settings.windowDays} days
+                  {upskill.next && <span className="text-zinc-500"> · {upskill.next.needed} more for {TIER_NAMES[upskill.next.tier]}</span>}
+                </p>
+                {topCourse && (
+                  <Link href="/worker/courses" className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm">
+                    <span>
+                      <span className="block text-xs text-brand-700">{topCourse.reason}</span>
+                      <b>{topCourse.course.title}</b>
+                    </span>
+                    <Pill tone={upskill.price(topCourse.course).cents === 0 ? "green" : "grey"}>{upskill.price(topCourse.course).label}</Pill>
+                  </Link>
                 )}
               </Card>
             )}
