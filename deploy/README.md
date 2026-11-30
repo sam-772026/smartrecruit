@@ -62,3 +62,27 @@ $C up -d --build && $C run --rm app npx prisma db push
 - HTTPS with HSTS; candidate links are not leaked through the Referer header.
 - Staff pages need a panel password; scheduled job URLs are blocked publicly.
 - `deploy/.env` and `deploy/staff_users` are readable by root only and never committed.
+
+## Moving to another server (e.g. from Hostinger Malaysia to an Australian provider)
+
+Everything lives in two places: the database and the recordings volume. Moving takes about an hour, with a short pause.
+
+```bash
+# On the old server: stop new answers coming in, then back up
+C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
+$C stop app
+deploy/backup.sh            # writes db-*.dump and videos-*.tgz to /var/backups/carematch
+scp /var/backups/carematch/*-<latest stamp>.* deploy/.env deploy/staff_users  newserver:/root/
+
+# On the new server: run setup-server.sh and clone the repo as in "First deploy", then
+cp /root/.env deploy/.env && cp /root/staff_users deploy/staff_users
+sed -i 's/^DATA_LOCATION=.*/DATA_LOCATION=Australia/' deploy/.env
+$C up -d db && $C run --rm app npx prisma db push
+$C exec -T db pg_restore -U carematch -d carematch --clean --if-exists < /root/db-<stamp>.dump
+$C up -d --build
+$C exec -T app tar -C /data -xzf - < /root/videos-<stamp>.tgz
+```
+
+Then point the subdomain's DNS A record at the new server (HTTPS is issued automatically within a minute or two),
+check a candidate page and the staff pages, and only then delete the old server and its backups. Candidate links
+keep working because they live in the database and the web address doesn't change.
