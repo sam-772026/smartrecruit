@@ -24,6 +24,8 @@ export const dynamic = "force-dynamic";
 
 type Tab = "home" | "shifts" | "wallet";
 
+const SCREEN_LINKS: Record<string, string> = { INTERVIEW: "/worker/interview", VIDEO: "/worker/video" };
+
 export default async function WorkerApp({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await requireSession("worker");
   const sp = await searchParams;
@@ -95,7 +97,13 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                     <li key={r.key} className="flex gap-2 text-sm">
                       <span className={r.done ? "text-emerald-600" : "text-zinc-400"}>{r.done ? "✓" : "○"}</span>
                       <div>
-                        <p className={r.done ? "text-zinc-500" : "font-medium"}>{r.label}</p>
+                        {!r.done && SCREEN_LINKS[r.key] ? (
+                          <Link href={SCREEN_LINKS[r.key]} className="font-medium text-brand-700 underline">
+                            {r.label} →
+                          </Link>
+                        ) : (
+                          <p className={r.done ? "text-zinc-500" : "font-medium"}>{r.label}</p>
+                        )}
                         {!r.done && <p className="text-xs text-zinc-500">{r.detail}</p>}
                       </div>
                     </li>
@@ -259,6 +267,18 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                   ))}
                 </ul>
               )}
+            </Card>
+
+            <SectionTitle>Screening</SectionTitle>
+            <Card className="space-y-2 text-sm">
+              <Link href="/worker/interview" className="flex justify-between">
+                <span>AI screening interview</span>
+                <Pill tone={worker.interviewDone ? "green" : "grey"}>{worker.interviewDone ? "Done" : "To do"}</Pill>
+              </Link>
+              <Link href="/worker/video" className="flex justify-between">
+                <span>Video intro</span>
+                <Pill tone={worker.videoIntroDone ? "green" : "grey"}>{worker.videoIntroDone ? "Recorded" : "To do"}</Pill>
+              </Link>
             </Card>
 
             <SectionTitle>Qualifications</SectionTitle>

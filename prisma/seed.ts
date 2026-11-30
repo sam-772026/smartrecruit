@@ -4,6 +4,22 @@
  */
 import { PrismaClient, type CredentialType, type Role, type VisaType, type PipelineStage } from "@prisma/client";
 import { sydneyAt } from "../src/lib/time";
+import { stubProvider } from "../src/lib/ai/stub";
+import { QUESTIONS, VIDEO_PROMPTS, SAMPLE_TRANSCRIPTS, interviewBand, interviewScore, reviewReason, type InterviewRole } from "../src/lib/ai/rubric";
+
+// Model answers used for sample profiles. Real workers type their own.
+const SAMPLE_ANSWERS: Record<string, string> = {
+  "pc-dementia": "I would stop the shower and make sure she is safe and warm with a towel. I'd speak calmly, reassure her and not force care. I'd check her care plan for triggers, try again later or ask a colleague she knows, and report and document the behaviour to the team leader.",
+  "pc-hoist": "I would not do the transfer by myself because the care plan says two staff. I'd keep the resident comfortable, explain we are waiting for a second person, and ask another trained staff member or wait for my buddy. I follow the manual handling policy.",
+  "pc-medication": "I would not give the missed tablets or double up because that is outside my scope. I'd report it straight away to the RN or team leader and document what I found in the notes.",
+  "pc-dignity": "I'd respect her choice and tell her that's completely fine. I would ask a female colleague to help with the shower so her dignity and privacy are respected, and let the team leader know for the care plan.",
+  "pc-incident": "I would not lift her. I'd stay with her, check for any injury, keep her comfortable and call the RN following the falls procedure. Afterwards I complete an incident report.",
+  "ds-behaviour": "First keep everyone safe and give space. I'd follow the behaviour support plan, use calm low demand communication and no restrictive practice unless it's authorised in the plan. Then I report and document it.",
+  "ds-choice": "I support the participant's choice and control. I'd think about any safety risk and my duty of care, talk respectfully with the family, and raise it with my team leader if I had concerns.",
+  "ds-peg": "I would not continue the feed if it looks unsafe. I'd follow the health care plan, report it to the nurse or team leader promptly and document what I saw.",
+  "ds-boundaries": "I would politely decline and explain our gifts policy and the NDIS Code of Conduct. I'd keep professional boundaries and tell my team leader.",
+  "ds-abuse": "I'd listen and reassure them, and explain I can't keep it secret. I'd report straight away to my manager because it may be a reportable incident to the NDIS Commission, and document what they said.",
+};
 
 const db = new PrismaClient();
 const now = new Date();
@@ -112,6 +128,8 @@ const workers: Seed[] = [
 
 async function main() {
   await db.auditEvent.deleteMany();
+  await db.interview.deleteMany();
+  await db.videoIntro.deleteMany();
   await db.booking.deleteMany();
   await db.favourite.deleteMany();
   await db.shift.deleteMany();
@@ -166,6 +184,30 @@ async function main() {
       },
     });
     ids[w.key] = created.id;
+
+    const role: InterviewRole = w.roles.includes("PERSONAL_CARE") ? "PERSONAL_CARE" : "DISABILITY_SUPPORT";
+    if (w.interview) {
+      const qs = QUESTIONS[role];
+      const answers = qs.map((q) => ({ questionId: q.id, answer: SAMPLE_ANSWERS[q.id] }));
+      const result = await stubProvider.scoreInterview(role, qs.map((q) => ({ question: q, answer: SAMPLE_ANSWERS[q.id] })));
+      await db.interview.create({
+        data: {
+          workerId: created.id, role, status: "COMPLETED", answers, result, score: interviewScore(result), band: interviewBand(result),
+          reviewReason: reviewReason(result, created.id), provider: "sample data", completedAt: days(-30),
+        },
+      });
+    }
+    if (w.video) {
+      const prompt = VIDEO_PROMPTS[workers.indexOf(w) % VIDEO_PROMPTS.length];
+      const transcript = SAMPLE_TRANSCRIPTS[prompt.key];
+      const result = await stubProvider.scoreVideoTranscript(prompt.text, transcript);
+      await db.videoIntro.create({
+        data: {
+          workerId: created.id, promptKey: prompt.key, promptText: prompt.text, transcript, result, status: "SCORED",
+          provider: "sample data", consentAt: days(-30), durationSec: 85, deleteAfter: days(335),
+        },
+      });
+    }
   }
 
   await db.favourite.createMany({ data: [{ facilityId: banksia.id, workerId: ids.nikos }, { facilityId: riverside.id, workerId: ids.daniel }] });

@@ -28,6 +28,14 @@ Matching (`src/lib/matching.ts`) ranks eligible workers on trainer-verified skil
 
 These rules come from the product spec and still need legal sign-off.
 
+## AI screening (`src/lib/ai/`)
+
+- **Interview:** five written scenarios per role (personal care or disability support), the same for every worker. Claude scores each answer from 1 to 4 on safety (weighted double), person-centred care and procedure, and writes a short summary and evidence-based tags. The result is a band (Strong, Ready, Needs a conversation), never a pass or fail. Any unsafe answer, any borderline score, and a 10% random sample go to a person for review.
+- **Video intro:** 60 to 120 seconds, with a practice run and unlimited re-records, explicit consent, and deletion at any time. **Only the transcript is scored**, so no model ever receives the video. The worker checks and corrects the transcript before it's scored. Facilities watch the clip themselves, alongside the summary.
+- **Who can watch a video:** the worker, the RTO, and a facility that has booked the worker or has an open shift the worker is eligible for.
+- **Providers:** `AI_PROVIDER=bedrock` (Claude on AWS Bedrock, Sydney, for production), `anthropic` (for development), or the stand-in scorer by default. The first-party API turns on server-side refusal fallbacks. Any refusal or outage sends the item to human review rather than blocking the worker.
+- **Transcription** uses stand-in captions until Amazon Transcribe (Sydney) is connected in milestone 5.
+
 ## Run locally
 
 Needs Node 22 and PostgreSQL.
@@ -45,7 +53,18 @@ Sign-in is a demo persona picker for now. It is replaced by one-time codes (work
 ## Milestones
 
 1. Vertical slice (this) ✔
-2. AI interview and video intro (transcript-only scoring)
+2. AI interview and video intro (transcript-only scoring) ✔
 3. Badges admin, placement reference, expiry alerts with renewal booking, ops review queue, outcomes report
 4. Student management system import; NDIS, AHPRA and VEVO checks
 5. Deploy to AWS Sydney, real sign-in, security hardening
+
+## Clickable demo
+
+`demo/` is an in-browser version of the app for showing people without a server. It runs the same compliance,
+matching and stand-in scoring code from `src/lib`, with the database replaced by a snapshot of the seed data
+(dates move forward so it always looks current) and changes kept in the viewer's browser.
+
+```bash
+npm run db:reset && npm run demo:data   # refresh demo/data.json from the seed
+npm run demo:build                      # writes demo/dist/carematch-demo.html (one self-contained page)
+```
