@@ -5,6 +5,7 @@ import { LIMITS, nextQuestion } from "@/lib/hiring/rubric";
 import { candidateAnswers, findCandidateByToken, linkState, roleDef } from "@/lib/hiring/store";
 import { answerAction, consentAction, submitAction, withdrawAction } from "../actions";
 import { CandidateRecorder } from "./CandidateRecorder";
+import { candidateNotice } from "@/lib/hiring/notice";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,7 @@ export default async function ApplyPage({ params, searchParams }: { params: Prom
 
   // 1. Notice and consent.
   if (c.status === "INVITED") {
+    const notice = candidateNotice();
     return (
       <Shell title={role.title}>
         <Card>
@@ -80,8 +82,11 @@ export default async function ApplyPage({ params, searchParams }: { params: Prom
           <ul className="list-disc space-y-1 pl-4">
             <li>Our hiring team reads your answers. An AI tool also scores the words against the same checklist for every candidate, to help us read consistently.</li>
             <li>Only your words are assessed. If you record a video, we never assess your face, voice, accent, appearance or manner, and the AI never receives the video, your name or your email.</li>
+            {notice.aiOffshore && (
+              <li>To score them, the text of your answers (not your name, email or any video) is sent to our AI provider, Anthropic, which may process it outside Australia.</li>
+            )}
             <li>A person makes every decision about who we invite to the next round.</li>
-            <li>Your answers are stored in Australia, seen only by our hiring team, and deleted {role.retainDays} days after you submit. You can withdraw and delete them at any time before submitting, or ask us after.</li>
+            <li>Your answers are stored in {notice.storedIn}, seen only by our hiring team, and deleted {role.retainDays} days after you submit. You can withdraw and delete them at any time before submitting, or ask us after.</li>
             <li>
               If you&apos;d prefer another format, or need an adjustment, email <a className="text-brand-700 underline" href={`mailto:${role.contactEmail}`}>{role.contactEmail}</a>. Choosing that won&apos;t count against you.
             </li>
