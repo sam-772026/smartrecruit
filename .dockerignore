@@ -1,0 +1,11 @@
+node_modules
+.next
+storage
+.env
+.env.*
+!.env.example
+demo/dist
+*.tsbuildinfo
+.git
+deploy/.env
+deploy/staff_users

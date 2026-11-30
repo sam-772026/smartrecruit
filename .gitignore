@@ -5,3 +5,5 @@ node_modules
 next-env.d.ts
 storage/
 demo/dist/
+deploy/.env
+deploy/staff_users

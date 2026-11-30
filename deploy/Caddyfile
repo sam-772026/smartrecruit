@@ -1,0 +1,34 @@
+# HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt).
+#
+# Until staff accounts exist (milestone 5), everything except the candidate interview sits behind a
+# password prompt for the hiring panel. Candidates only ever reach /apply/<their link>.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 70MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		-Server
+	}
+
+	# Scheduled jobs are called from inside the server only, never from the internet.
+	@cron path /api/cron/*
+	respond @cron 404
+
+	@candidate path /apply/* /api/apply/* /_next/* /favicon.ico /manifest.webmanifest
+	handle @candidate {
+		reverse_proxy app:3000
+	}
+
+	handle {
+		basic_auth {
+			import /etc/caddy/staff_users
+		}
+		reverse_proxy app:3000
+	}
+}
