@@ -1,8 +1,10 @@
 /**
  * Matching: hard compliance filters first, then a transparent score with plain-English reasons.
- * No protected attributes are inputs. Language is self-declared and only adds to a score.
+ * No protected attributes are inputs. Languages and cultural knowledge are self-declared, optional,
+ * and only ever add to a score. They are never a filter and never a reason someone is left out.
  */
 import { checkEligibility, type Blocker, type ShiftLike, type WorkerLike } from "./compliance";
+import { referenceReasons } from "./references";
 
 export interface MatchWorker extends WorkerLike {
   name: string;
@@ -17,6 +19,10 @@ export interface MatchWorker extends WorkerLike {
   totalShifts: number;
   isFavourite: boolean;
   graduatedAt: Date | null;
+  /** Self-declared knowledge of cultural or faith practices (CULTURE_TAGS). Not identity. */
+  culturalKnowledge?: string[];
+  /** Submitted placement references. */
+  references?: { status: string; wouldRehire: string | null; facilityName: string; facilityId: string | null }[];
 }
 
 export interface MatchShift extends ShiftLike {
@@ -24,6 +30,11 @@ export interface MatchShift extends ShiftLike {
   lng: number;
   skills: string[];
   language: string | null;
+  facilityId?: string | null;
+  /** Languages the facility says many of its residents or clients speak. */
+  residentLanguages?: string[];
+  /** Cultural or faith practices the facility's residents or clients often need (CULTURE_TAGS). */
+  culturalNeeds?: string[];
 }
 
 export interface Match {
@@ -58,6 +69,28 @@ export const SKILL_LABELS: Record<string, string> = {
   "peg-feeding": "PEG feeding",
   "high-intensity": "High intensity NDIS supports",
 };
+
+/**
+ * Cultural and faith practices a worker can say they know well. This is knowledge, which anyone can
+ * learn, not a statement of the worker's own background.
+ */
+export const CULTURE_TAGS: Record<string, string> = {
+  "first-nations": "Aboriginal and Torres Strait Islander cultural safety",
+  halal: "Halal food and Muslim prayer needs",
+  kosher: "Kosher food and Shabbat",
+  "greek-orthodox": "Greek Orthodox customs and fasting",
+  "chinese-customs": "Chinese food, customs and festivals",
+  "south-asian": "South Asian food, faith and family customs",
+  "pacific-islander": "Pacific Islander family and community customs",
+  lgbtiq: "LGBTIQ+ inclusive care",
+};
+
+/** Units that teach a cultural practice, so it counts without the worker declaring it. */
+export const UNIT_CULTURE: Record<string, string[]> = {
+  CHCDIV002: ["first-nations"],
+};
+
+export const LANGUAGES = ["Arabic", "Bengali", "Cantonese", "Greek", "Hindi", "Igbo", "Italian", "Korean", "Mandarin", "Punjabi", "Samoan", "Tagalog", "Tongan", "Vietnamese"];
 
 export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6371;
@@ -103,6 +136,12 @@ export function scoreWorker(w: MatchWorker, shift: MatchShift, now: Date): Match
     fam += Math.min(10, w.priorShiftsHere * 4);
     reasons.push(`${w.priorShiftsHere} previous shift${w.priorShiftsHere > 1 ? "s" : ""} at this site`);
   }
+  // A placement supervisor who would hire again; counts as familiarity when it was this site.
+  for (const ref of w.references ?? []) {
+    const r = referenceReasons(ref, shift.facilityId ?? null);
+    if (r.sameSite) fam += 10;
+    reasons.push(...r.reasons);
+  }
   score += Math.min(WEIGHTS.familiarity, fam);
 
   // Travel: full points within 5 km, none beyond 40 km.
@@ -110,11 +149,7 @@ export function scoreWorker(w: MatchWorker, shift: MatchShift, now: Date): Match
   score += Math.round(WEIGHTS.travel * Math.max(0, Math.min(1, (40 - km) / 35)));
   reasons.push(km < 1 ? "Under 1 km away" : `${Math.round(km)} km away`);
 
-  // Language: positive match only, never a filter.
-  if (shift.language && w.languages.some((l) => l.toLowerCase() === shift.language!.toLowerCase())) {
-    score += WEIGHTS.language;
-    reasons.push(`Speaks ${shift.language}`);
-  }
+  score += languageAndCulture(w, shift, reasons);
 
   // Fairness: give new graduates a share of the offers so the pool doesn't lock to a few people.
   const recentGrad = w.graduatedAt && now.getTime() - w.graduatedAt.getTime() < 180 * 86_400_000;
@@ -124,6 +159,33 @@ export function scoreWorker(w: MatchWorker, shift: MatchShift, now: Date): Match
   }
 
   return { workerId: w.id, name: w.name, score: Math.min(100, score), reasons, distanceKm: km };
+}
+
+/**
+ * Language and culture, worth up to 10 points, positive only:
+ * the language asked for on the shift 10; otherwise a language many residents speak 6;
+ * plus 4 for knowing a cultural practice the facility's residents often need.
+ */
+export function languageAndCulture(w: MatchWorker, shift: MatchShift, reasons: string[] = []): number {
+  const speaks = (lang: string) => w.languages.some((l) => l.toLowerCase() === lang.toLowerCase());
+  let pts = 0;
+  if (shift.language && speaks(shift.language)) {
+    pts += 10;
+    reasons.push(`Speaks ${shift.language}`);
+  } else {
+    const resident = (shift.residentLanguages ?? []).find(speaks);
+    if (resident) {
+      pts += 6;
+      reasons.push(`Speaks ${resident}, which many residents here speak`);
+    }
+  }
+  const known = new Set([...(w.culturalKnowledge ?? []), ...w.unitsCompleted.flatMap((u) => UNIT_CULTURE[u] ?? [])]);
+  const culture = (shift.culturalNeeds ?? []).find((t) => known.has(t));
+  if (culture) {
+    pts += 4;
+    reasons.push(`Knows ${CULTURE_TAGS[culture] ?? culture}`);
+  }
+  return Math.min(WEIGHTS.language, pts);
 }
 
 export function shortlist(

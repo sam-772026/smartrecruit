@@ -5,8 +5,9 @@ import type { Prisma } from "@prisma/client";
 
 export const workerInclude = {
   credentials: true,
-  badges: true,
+  badges: { where: { revokedAt: null } },
   cohort: true,
+  references: { where: { status: "SUBMITTED" }, orderBy: { submittedAt: "desc" } },
   favouritedBy: true,
   bookings: { where: { status: "ACCEPTED" }, include: { shift: true } },
 } satisfies Prisma.WorkerInclude;
@@ -34,6 +35,8 @@ export function toMatchWorker(w: WorkerFull, facilityId: string | null, now = ne
     totalShifts: done.length,
     isFavourite: facilityId ? w.favouritedBy.some((f) => f.facilityId === facilityId) : false,
     graduatedAt: w.graduatedAt,
+    culturalKnowledge: w.culturalKnowledge,
+    references: w.references,
   };
 }
 
@@ -50,6 +53,9 @@ export function toMatchShift(s: ShiftWithFacility): MatchShift {
     lng: s.facility.lng,
     skills: s.skills,
     language: s.language,
+    facilityId: s.facilityId,
+    residentLanguages: s.facility.residentLanguages,
+    culturalNeeds: s.facility.culturalNeeds,
   };
 }
 

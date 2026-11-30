@@ -5,6 +5,9 @@
 import { PrismaClient, type CredentialType, type Role, type VisaType, type PipelineStage } from "@prisma/client";
 import { sydneyAt } from "../src/lib/time";
 import { stubProvider } from "../src/lib/ai/stub";
+import { createHash } from "node:crypto";
+import { runExpiryAlerts } from "../src/lib/alerts-job";
+import { unitForSkill } from "../src/lib/badges";
 import { QUESTIONS, VIDEO_PROMPTS, SAMPLE_TRANSCRIPTS, interviewBand, interviewScore, reviewReason, type InterviewRole } from "../src/lib/ai/rubric";
 
 // Model answers used for sample profiles. Real workers type their own.
@@ -49,6 +52,7 @@ interface Seed {
   units: string[];
   placement: number;
   languages?: string[];
+  culture?: string[];
   interview: boolean;
   video: boolean;
   gradDaysAgo?: number;
@@ -62,7 +66,7 @@ const CERT3_UNITS = ["CHCCCS031", "CHCCCS038", "CHCCOM005", "CHCDIV001", "HLTINF
 const workers: Seed[] = [
   {
     key: "nikos", name: "Nikos Papadopoulos", suburb: "Parramatta", lat: -33.817, lng: 151.004, stage: "ACTIVE", roles: ["PERSONAL_CARE", "DISABILITY_SUPPORT"],
-    units: [...CERT3_UNITS, "CHCAGE011", "CHCPAL003"], placement: 120, languages: ["English", "Greek"], interview: true, video: true, gradDaysAgo: 60,
+    units: [...CERT3_UNITS, "CHCAGE011", "CHCPAL003"], placement: 120, languages: ["English", "Greek"], culture: ["greek-orthodox"], interview: true, video: true, gradDaysAgo: 60,
     creds: fullCreds(), badges: [["dementia-care", "Dementia care", "J. Nguyen"], ["hoist", "Manual handling with hoist", "R. Patel"]], cohort: "cert3",
   },
   {
@@ -83,27 +87,27 @@ const workers: Seed[] = [
   },
   {
     key: "fatima", name: "Fatima Haddad", suburb: "Granville", lat: -33.833, lng: 151.012, stage: "ACTIVE", roles: ["PERSONAL_CARE", "DISABILITY_SUPPORT"],
-    units: [...CERT3_UNITS, "CHCPAL003"], placement: 120, languages: ["English", "Arabic"], interview: true, video: true, gradDaysAgo: 20,
+    units: [...CERT3_UNITS, "CHCPAL003"], placement: 120, languages: ["English", "Arabic"], culture: ["halal"], interview: true, video: true, gradDaysAgo: 20,
     creds: fullCreds([["WWCC", "VERIFIED", 1700]]), badges: [["palliative-care", "Palliative care", "J. Nguyen"]], cohort: "cert3",
   },
   {
     key: "daniel", name: "Daniel Reyes", suburb: "Penrith", lat: -33.751, lng: 150.694, stage: "ACTIVE", roles: ["DISABILITY_SUPPORT"],
-    units: [...CERT3_UNITS, "CHCDIS011"], placement: 120, languages: ["English", "Tagalog"], interview: true, video: true, gradDaysAgo: 200,
+    units: [...CERT3_UNITS, "CHCDIS011", "CHCDIV002"], placement: 120, languages: ["English", "Tagalog"], interview: true, video: true, gradDaysAgo: 200,
     creds: fullCreds([["WWCC", "VERIFIED", 1200]]), badges: [["high-intensity", "High intensity NDIS supports", "S. Walker"], ["peg-feeding", "PEG feeding", "S. Walker"]], cohort: "cert4",
   },
   {
     key: "tom", name: "Tom Wilson", suburb: "Westmead", lat: -33.807, lng: 150.987, stage: "ACTIVE", roles: ["PERSONAL_CARE"],
     units: CERT3_UNITS, placement: 120, languages: ["English"], interview: true, video: true, gradDaysAgo: 90,
-    creds: [["POLICE_CHECK", "VERIFIED", 700], ["FIRST_AID", "VERIFIED", 400], ["CPR", "VERIFIED", 200], ["CODE_OF_CONDUCT", "VERIFIED", null]], cohort: "cert3",
+    creds: [["POLICE_CHECK", "VERIFIED", 700], ["FIRST_AID", "VERIFIED", 45], ["CPR", "VERIFIED", 200], ["CODE_OF_CONDUCT", "VERIFIED", null]], cohort: "cert3",
   },
   {
     key: "mei", name: "Mei Chen", suburb: "Auburn", lat: -33.849, lng: 151.033, stage: "JOB_READY", visa: "STUDENT", roles: ["PERSONAL_CARE", "DISABILITY_SUPPORT"],
-    units: [...CERT3_UNITS, "HLTHPS006"], placement: 120, languages: ["English", "Mandarin", "Cantonese"], interview: false, video: false, gradDaysAgo: 5,
+    units: [...CERT3_UNITS, "HLTHPS006"], placement: 120, languages: ["English", "Mandarin", "Cantonese"], culture: ["chinese-customs"], interview: false, video: false, gradDaysAgo: 5,
     creds: fullCreds([["VISA_WORK_RIGHTS", "PENDING", null]]), cohort: "cert3",
   },
   {
     key: "aisha", name: "Aisha Rahman", suburb: "Lakemba", lat: -33.92, lng: 151.075, stage: "EMPLOYED", roles: ["PERSONAL_CARE", "DISABILITY_SUPPORT"],
-    units: [...CERT3_UNITS, "CHCAGE011"], placement: 120, languages: ["English", "Bengali", "Arabic"], interview: true, video: true, gradDaysAgo: 300,
+    units: [...CERT3_UNITS, "CHCAGE011"], placement: 120, languages: ["English", "Bengali", "Arabic"], culture: ["halal", "south-asian"], interview: true, video: true, gradDaysAgo: 300,
     creds: fullCreds(), cohort: "cert3",
   },
   {
@@ -118,7 +122,7 @@ const workers: Seed[] = [
   },
   {
     key: "sione", name: "Sione Taufa", suburb: "Mount Druitt", lat: -33.768, lng: 150.82, stage: "ENROLLED", roles: [],
-    units: [], placement: 0, languages: ["English", "Tongan"], interview: false, video: false, creds: [], cohort: "cert4",
+    units: [], placement: 0, languages: ["English", "Tongan"], culture: ["pacific-islander"], interview: false, video: false, creds: [], cohort: "cert4",
   },
   {
     key: "ruby", name: "Ruby Singh", suburb: "Seven Hills", lat: -33.774, lng: 150.937, stage: "ENROLLED", visa: "STUDENT", roles: [],
@@ -128,6 +132,10 @@ const workers: Seed[] = [
 
 async function main() {
   await db.auditEvent.deleteMany();
+  await db.notification.deleteMany();
+  await db.refresherBooking.deleteMany();
+  await db.refresherSession.deleteMany();
+  await db.placementReference.deleteMany();
   await db.interview.deleteMany();
   await db.videoIntro.deleteMany();
   await db.booking.deleteMany();
@@ -144,9 +152,9 @@ async function main() {
   });
   const cert4 = await db.cohort.create({ data: { course: "CHC43121 Certificate IV in Disability Support", intake: "2026 T1" } });
 
-  const banksia = await db.facility.create({ data: { name: "Banksia Gardens Aged Care", setting: "AGED_CARE", suburb: "Parramatta", lat: -33.815, lng: 151.0 } });
-  const riverside = await db.facility.create({ data: { name: "Riverside SIL Homes", setting: "NDIS", suburb: "Penrith", lat: -33.75, lng: 150.69 } });
-  const westmead = await db.facility.create({ data: { name: "Westmead Community Care", setting: "COMMUNITY", suburb: "Westmead", lat: -33.806, lng: 150.988 } });
+  const banksia = await db.facility.create({ data: { name: "Banksia Gardens Aged Care", setting: "AGED_CARE", suburb: "Parramatta", lat: -33.815, lng: 151.0, residentLanguages: ["Greek", "Arabic", "Italian"], culturalNeeds: ["greek-orthodox", "halal"] } });
+  const riverside = await db.facility.create({ data: { name: "Riverside SIL Homes", setting: "NDIS", suburb: "Penrith", lat: -33.75, lng: 150.69, residentLanguages: ["Samoan", "Tongan"], culturalNeeds: ["pacific-islander", "first-nations"] } });
+  const westmead = await db.facility.create({ data: { name: "Westmead Community Care", setting: "COMMUNITY", suburb: "Westmead", lat: -33.806, lng: 150.988, residentLanguages: ["Vietnamese", "Mandarin", "Cantonese"], culturalNeeds: ["chinese-customs"] } });
 
   const ids: Record<string, string> = {};
   for (const w of workers) {
@@ -166,6 +174,7 @@ async function main() {
         unitsCompleted: w.units,
         placementHours: w.placement,
         languages: w.languages ?? [],
+        culturalKnowledge: w.culture ?? [],
         interviewDone: w.interview,
         videoIntroDone: w.video,
         graduatedAt: w.gradDaysAgo != null ? days(-w.gradDaysAgo) : null,
@@ -180,7 +189,10 @@ async function main() {
             verifiedBy: status === "VERIFIED" ? (type === "FIRST_AID" || type === "CPR" ? "RTO record" : "Ops: K. Morgan") : null,
           })),
         },
-        badges: { create: (w.badges ?? []).map(([skill, label, trainerName]) => ({ skill, label, trainerName, verifiedAt: days(-90) })) },
+        badges: { create: (w.badges ?? []).map(([skill, label, trainerName]) => ({
+          skill, label, trainerName, verifiedAt: days(-90), unitCode: unitForSkill(skill),
+          evidence: "Observed in a practical assessment in the simulation lab, then confirmed on placement.",
+        })) },
       },
     });
     ids[w.key] = created.id;
@@ -246,7 +258,51 @@ async function main() {
     });
   }
 
-  console.log(`Seeded ${workers.length} workers, 3 facilities, ${open.length} open shifts.`);
+  // Placement references.
+  const hash = (t: string) => createHash("sha256").update(t).digest("hex");
+  const ref = (worker: string, f: { id: string; name: string } | null, facilityName: string, supervisor: string, extra: object) =>
+    db.placementReference.create({
+      data: {
+        workerId: ids[worker], facilityId: f?.id ?? null, facilityName: f?.name ?? facilityName, supervisorName: supervisor,
+        supervisorEmail: `${supervisor.split(" ")[0].toLowerCase()}@example.org`, placementHours: 120, tokenHash: hash(`seed-${worker}`),
+        requestedBy: "rto:demo", shareConsentAt: days(-25), linkIssuedAt: days(-25), expiresAt: days(-4), ...extra,
+      },
+    });
+  await ref("linh", banksia, "", "Helen Markou", {
+    status: "SUBMITTED", supervisorRole: "Clinical nurse educator", reliability: 4, careQuality: 4, teamwork: 3, communication: 4, wouldRehire: "YES",
+    comment: "Linh was calm and kind with residents in the memory support unit and always asked when unsure. We'd be glad to have her back.", submittedAt: days(-20),
+  });
+  await ref("fatima", null, "Wattle Grove Nursing Home", "Peter Lowe", {
+    status: "SUBMITTED", supervisorRole: "Care manager", reliability: 4, careQuality: 4, teamwork: 4, communication: 3, wouldRehire: "YES",
+    comment: "Reliable and thoughtful. Families often mentioned how gentle she was during palliative care.", submittedAt: days(-60),
+  });
+  // Grace is on placement now; her request is still open. Link for local testing: /reference/seed-grace
+  await db.placementReference.create({
+    data: {
+      workerId: ids.grace, facilityId: banksia.id, facilityName: banksia.name, supervisorName: "Helen Markou", supervisorEmail: "helen@example.org",
+      placementHours: 96, tokenHash: hash("seed-grace"), requestedBy: "rto:demo", shareConsentAt: days(-1), linkIssuedAt: days(-1), expiresAt: days(20),
+    },
+  });
+
+  // Josh asked for a reference from the app; RTO staff still need to issue the supervisor's link.
+  await db.placementReference.create({
+    data: {
+      workerId: ids.josh, facilityName: "Rooty Hill Lodge", supervisorName: "Maria Santos", supervisorEmail: "maria@example.org",
+      placementHours: 64, requestedBy: `worker:${ids.josh}`, shareConsentAt: days(-2),
+    },
+  });
+
+  // Refresher courses at the campus.
+  const campus = "Parramatta campus, Level 2, 10 Smith St";
+  for (const [type, day] of [["CPR", 5], ["CPR", 12], ["CPR", 26], ["FIRST_AID", 8], ["FIRST_AID", 22]] as const) {
+    await db.refresherSession.create({
+      data: { credentialType: type, startsAt: at(day, type === "CPR" ? 9 : 8), endsAt: at(day, type === "CPR" ? 13 : 16), location: campus, capacity: 12 },
+    });
+  }
+
+  const sentAlerts = await runExpiryAlerts(db, now);
+
+  console.log(`Seeded ${workers.length} workers, 3 facilities, ${open.length} open shifts, ${sentAlerts} expiry alerts.`);
 }
 
 main().finally(() => db.$disconnect());

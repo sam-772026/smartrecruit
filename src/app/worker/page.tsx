@@ -14,10 +14,11 @@ import {
   inBreak,
   readiness,
 } from "@/lib/compliance";
-import { SKILL_LABELS, scoreWorker } from "@/lib/matching";
+import { CULTURE_TAGS, SKILL_LABELS, scoreWorker } from "@/lib/matching";
+import { RENEWABLE } from "@/lib/alerts";
 import { daysUntil, fmtDay, fmtShift } from "@/lib/time";
 import { Button, Card, Pill, Progress, SectionTitle } from "@/components/ui";
-import { acceptShift, bookRefresher, declineShift, signOut } from "../actions";
+import { acceptShift, declineShift, signOut } from "../actions";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -40,11 +41,15 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
   const allReady = readyDone === ready.length;
   const expiring = expiringSoon(worker.credentials, now);
 
-  const [offers, upcoming, openShifts] = await Promise.all([
+  const [offers, upcoming, openShifts, unread, refreshers, refs] = await Promise.all([
     db.booking.findMany({ where: { workerId: worker.id, status: "OFFERED" }, include: { shift: { include: { facility: true } } }, orderBy: { createdAt: "desc" } }),
     db.booking.findMany({ where: { workerId: worker.id, status: "ACCEPTED", shift: { startsAt: { gt: now } } }, include: { shift: { include: { facility: true } } }, orderBy: { shift: { startsAt: "asc" } } }),
     db.shift.findMany({ where: { status: "OPEN", startsAt: { gt: now }, bookings: { none: { workerId: worker.id } } }, include: { facility: true }, orderBy: { startsAt: "asc" } }),
+    db.notification.count({ where: { workerId: worker.id, readAt: null } }),
+    db.refresherBooking.findMany({ where: { workerId: worker.id, status: "BOOKED", session: { startsAt: { gt: now } } }, include: { session: true } }),
+    db.placementReference.findMany({ where: { workerId: worker.id }, select: { status: true } }),
   ]);
+  const refresherFor = (type: string) => refreshers.find((b) => b.session.credentialType === type);
 
   const feed = openShifts.map((s) => {
     const wHere = toMatchWorker(worker, s.facilityId, now);
@@ -73,9 +78,15 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
           <p className="text-xs opacity-80">CareMatch</p>
           <p className="font-semibold">Hi {worker.name.split(" ")[0]}</p>
         </div>
-        <form action={signOut}>
-          <button className="text-xs opacity-80 hover:opacity-100">Switch user</button>
-        </form>
+        <div className="flex items-center gap-4">
+          <Link href="/worker/alerts" className="relative text-sm" aria-label={`Alerts, ${unread} unread`}>
+            🔔
+            {unread > 0 && <span className="absolute -right-2 -top-1 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-ink">{unread}</span>}
+          </Link>
+          <form action={signOut}>
+            <button className="text-xs opacity-80 hover:opacity-100">Switch user</button>
+          </form>
+        </div>
       </header>
 
       <main className="flex-1 space-y-4 p-4 pb-24">
@@ -115,17 +126,24 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
             {expiring.length > 0 && (
               <Card className="border-amber-200 bg-amber-50">
                 <SectionTitle>Expiring soon</SectionTitle>
-                {expiring.map((c) => (
-                  <div key={c.type} className="flex items-center justify-between gap-2 py-1 text-sm">
-                    <span>
-                      <b>{CREDENTIAL_LABELS[c.type]}</b> expires in {daysUntil(c.expiresAt!, now)} days
-                    </span>
-                    <form action={bookRefresher}>
-                      <input type="hidden" name="type" value={c.type} />
-                      <Button className="whitespace-nowrap px-2 py-1 text-xs">Book refresher</Button>
-                    </form>
-                  </div>
-                ))}
+                {expiring.map((c) => {
+                  const booked = refresherFor(c.type);
+                  return (
+                    <div key={c.type} className="flex items-center justify-between gap-2 py-1 text-sm">
+                      <span>
+                        <b>{CREDENTIAL_LABELS[c.type]}</b> expires in {daysUntil(c.expiresAt!, now)} days
+                        {booked && <span className="block text-xs text-emerald-800">Refresher booked {fmtDay(booked.session.startsAt)}</span>}
+                      </span>
+                      {RENEWABLE[c.type] ? (
+                        <Link href={`/worker/refresher?type=${c.type}`} className="whitespace-nowrap rounded-lg bg-brand-600 px-2 py-1 text-xs font-semibold text-white">
+                          {booked ? "View booking" : "Book refresher"}
+                        </Link>
+                      ) : (
+                        <Link href="/worker?tab=wallet" className="whitespace-nowrap text-xs font-semibold text-brand-700">Renew →</Link>
+                      )}
+                    </div>
+                  );
+                })}
               </Card>
             )}
 
@@ -228,7 +246,6 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
 
         {tab === "wallet" && (
           <>
-            {sp.renewal && <Banner tone="green">Refresher requested. The RTO will confirm a session time by SMS.</Banner>}
             <SectionTitle>Credential wallet</SectionTitle>
             <div className="space-y-2">
               {(Object.keys(CREDENTIAL_LABELS) as (keyof typeof CREDENTIAL_LABELS)[])
@@ -247,6 +264,11 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                           {c?.expiresAt ? `Expires ${fmtDay(c.expiresAt)}` : c?.status === "VERIFIED" ? "No expiry" : "Upload to get started"}
                           {c?.verifiedBy ? ` · ${c.verifiedBy}` : ""}
                         </p>
+                        {RENEWABLE[t] && (tone === "amber" || tone === "red" || !c) && (
+                          <Link href={`/worker/refresher?type=${t}`} className="text-xs font-semibold text-brand-700">
+                            {refresherFor(t) ? `Refresher booked ${fmtDay(refresherFor(t)!.session.startsAt)}` : "Book a course with the RTO →"}
+                          </Link>
+                        )}
                       </div>
                       <Pill tone={tone}>{label}</Pill>
                     </Card>
@@ -259,10 +281,11 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
               {worker.badges.length === 0 ? (
                 <p className="text-sm text-zinc-600">Your trainers add badges as they sign off practical skills.</p>
               ) : (
-                <ul className="space-y-1 text-sm">
+                <ul className="space-y-2 text-sm">
                   {worker.badges.map((b) => (
                     <li key={b.id}>
                       🏅 <b>{b.label}</b> <span className="text-zinc-500">· {b.trainerName}, {fmtDay(b.verifiedAt)}</span>
+                      {b.evidence && <span className="block text-xs text-zinc-500">{b.evidence}</span>}
                     </li>
                   ))}
                 </ul>
@@ -279,6 +302,12 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                 <span>Video intro</span>
                 <Pill tone={worker.videoIntroDone ? "green" : "grey"}>{worker.videoIntroDone ? "Recorded" : "To do"}</Pill>
               </Link>
+              <Link href="/worker/reference" className="flex justify-between">
+                <span>Placement reference</span>
+                <Pill tone={refs.some((r) => r.status === "SUBMITTED") ? "green" : refs.length ? "blue" : "grey"}>
+                  {refs.some((r) => r.status === "SUBMITTED") ? "Received" : refs.length ? "Requested" : "Ask your supervisor"}
+                </Pill>
+              </Link>
             </Card>
 
             <SectionTitle>Qualifications</SectionTitle>
@@ -287,8 +316,19 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
               <p className="text-xs text-zinc-500">
                 {worker.unitsCompleted.length} units completed · {worker.placementHours} placement hours · imported from student record
               </p>
-              {worker.languages.length > 0 && <p className="mt-2 text-xs text-zinc-500">Languages: {worker.languages.join(", ")}</p>}
             </Card>
+            <Link href="/worker/profile" className="block">
+              <Card className="text-sm">
+                <p className="flex justify-between font-medium">
+                  <span>Languages and cultural knowledge</span>
+                  <span className="text-brand-700">Edit →</span>
+                </p>
+                <p className="text-xs text-zinc-500">
+                  {worker.languages.length ? worker.languages.join(", ") : "Not added"}
+                  {worker.culturalKnowledge.length > 0 && ` · ${worker.culturalKnowledge.map((k) => CULTURE_TAGS[k] ?? k).join(", ")}`}
+                </p>
+              </Card>
+            </Link>
           </>
         )}
       </main>

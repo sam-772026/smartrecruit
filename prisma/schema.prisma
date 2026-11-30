@@ -10,7 +10,7 @@ datasource db {
 }
 
 enum Role {
-  PERSONAL_CARE      // aged care personal care worker
+  PERSONAL_CARE // aged care personal care worker
   DISABILITY_SUPPORT // NDIS disability support worker
   ENROLLED_NURSE
   REGISTERED_NURSE
@@ -70,44 +70,49 @@ enum BookingStatus {
 }
 
 model Cohort {
-  id        String   @id @default(cuid())
-  course    String   // e.g. CHC33021 Certificate III in Individual Support
-  intake    String   // e.g. "2026 T2"
+  id         String    @id @default(cuid())
+  course     String // e.g. CHC33021 Certificate III in Individual Support
+  intake     String // e.g. "2026 T2"
   // Student visa holders are uncapped during scheduled course breaks.
   breakStart DateTime?
   breakEnd   DateTime?
-  workers   Worker[]
+  workers    Worker[]
 }
 
 model Worker {
-  id              String        @id @default(cuid())
-  name            String
-  email           String        @unique
-  phone           String
-  studentId       String?       @unique
-  cohortId        String?
-  cohort          Cohort?       @relation(fields: [cohortId], references: [id])
-  stage           PipelineStage @default(ENROLLED)
-  suburb          String
-  lat             Float
-  lng             Float
-  visaType        VisaType      @default(CITIZEN)
-  qualifiedRoles  Role[]
-  unitsCompleted  String[]      // unit codes, imported from the student management system
-  placementHours  Int           @default(0)
+  id                String        @id @default(cuid())
+  name              String
+  email             String        @unique
+  phone             String
+  studentId         String?       @unique
+  cohortId          String?
+  cohort            Cohort?       @relation(fields: [cohortId], references: [id])
+  stage             PipelineStage @default(ENROLLED)
+  suburb            String
+  lat               Float
+  lng               Float
+  visaType          VisaType      @default(CITIZEN)
+  qualifiedRoles    Role[]
+  unitsCompleted    String[] // unit codes, imported from the student management system
+  placementHours    Int           @default(0)
   // Self-declared and optional; only ever used to add a positive match.
-  languages       String[]
-  interviewDone   Boolean       @default(false)
-  videoIntroDone  Boolean       @default(false)
-  graduatedAt     DateTime?
-  createdAt       DateTime      @default(now())
+  languages         String[]
+  // Self-declared knowledge of cultural or faith practices (CULTURE_TAGS). Positive match only.
+  culturalKnowledge String[]
+  interviewDone     Boolean       @default(false)
+  videoIntroDone    Boolean       @default(false)
+  graduatedAt       DateTime?
+  createdAt         DateTime      @default(now())
 
-  credentials     Credential[]
-  badges          Badge[]
-  bookings        Booking[]
-  favouritedBy    Favourite[]
-  interviews      Interview[]
-  videoIntros     VideoIntro[]
+  credentials       Credential[]
+  badges            Badge[]
+  bookings          Booking[]
+  favouritedBy      Favourite[]
+  interviews        Interview[]
+  videoIntros       VideoIntro[]
+  references        PlacementReference[]
+  notifications     Notification[]
+  refresherBookings RefresherBooking[]
 }
 
 model Credential {
@@ -117,10 +122,10 @@ model Credential {
   type       CredentialType
   status     CredentialStatus @default(PENDING)
   number     String?
-  state      String?          // issuing state, for WWCC
+  state      String? // issuing state, for WWCC
   issuedAt   DateTime?
   expiresAt  DateTime?
-  verifiedBy String?          // ops reviewer or "RTO record"
+  verifiedBy String? // ops reviewer or "RTO record"
   createdAt  DateTime         @default(now())
 
   @@index([workerId, type])
@@ -128,24 +133,35 @@ model Credential {
 
 // Trainer-verified practical skill.
 model Badge {
-  id          String   @id @default(cuid())
-  workerId    String
-  worker      Worker   @relation(fields: [workerId], references: [id], onDelete: Cascade)
-  skill       String   // tag, e.g. "dementia-care", "hoist"
-  label       String
-  trainerName String
-  verifiedAt  DateTime
+  id            String    @id @default(cuid())
+  workerId      String
+  worker        Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  skill         String // tag, e.g. "dementia-care", "hoist"
+  label         String
+  trainerName   String
+  verifiedAt    DateTime
+  evidence      String? // how the trainer assessed it, e.g. "Observed in the simulation lab"
+  unitCode      String? // related unit of competency, if any
+  revokedAt     DateTime?
+  revokedReason String?
+
+  @@index([workerId])
 }
 
 model Facility {
-  id         String      @id @default(cuid())
-  name       String
-  setting    Setting
-  suburb     String
-  lat        Float
-  lng        Float
-  shifts     Shift[]
-  favourites Favourite[]
+  id                String               @id @default(cuid())
+  name              String
+  setting           Setting
+  suburb            String
+  lat               Float
+  lng               Float
+  // Languages many residents or clients speak, and cultural practices they often need. Used to add
+  // to a worker's score, never to filter.
+  residentLanguages String[]
+  culturalNeeds     String[]
+  shifts            Shift[]
+  favourites        Favourite[]
+  references        PlacementReference[]
 }
 
 model Shift {
@@ -156,9 +172,9 @@ model Shift {
   setting          Setting
   startsAt         DateTime
   endsAt           DateTime
-  skills           String[]    // skill tags wanted
+  skills           String[] // skill tags wanted
   involvesChildren Boolean     @default(false)
-  language         String?     // requested language, positive match only
+  language         String? // requested language, positive match only
   hourlyRate       Decimal     @db.Decimal(8, 2)
   notes            String?
   status           ShiftStatus @default(OPEN)
@@ -167,15 +183,15 @@ model Shift {
 }
 
 model Booking {
-  id         String        @id @default(cuid())
-  shiftId    String
-  shift      Shift         @relation(fields: [shiftId], references: [id], onDelete: Cascade)
-  workerId   String
-  worker     Worker        @relation(fields: [workerId], references: [id])
-  status     BookingStatus @default(OFFERED)
-  matchScore Int
-  reasons    String[]
-  createdAt  DateTime      @default(now())
+  id          String        @id @default(cuid())
+  shiftId     String
+  shift       Shift         @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  workerId    String
+  worker      Worker        @relation(fields: [workerId], references: [id])
+  status      BookingStatus @default(OFFERED)
+  matchScore  Int
+  reasons     String[]
+  createdAt   DateTime      @default(now())
   respondedAt DateTime?
 
   @@index([workerId, status])
@@ -192,12 +208,12 @@ model Favourite {
 
 // Every compliance decision and booking action is logged.
 model AuditEvent {
-  id        String   @id @default(cuid())
-  at        DateTime @default(now())
-  actor     String
-  action    String
-  subject   String
-  detail    Json?
+  id      String   @id @default(cuid())
+  at      DateTime @default(now())
+  actor   String
+  action  String
+  subject String
+  detail  Json?
 }
 
 enum InterviewStatus {
@@ -214,10 +230,10 @@ model Interview {
   role         Role
   status       InterviewStatus @default(IN_PROGRESS)
   answers      Json            @default("[]") // [{questionId, answer}]
-  result       Json?           // InterviewResult from the scorer
+  result       Json? // InterviewResult from the scorer
   score        Int?
-  band         String?         // STRONG | READY | NEEDS_CONVERSATION
-  reviewReason String?         // why ops should look at it; null = no review needed
+  band         String? // STRONG | READY | NEEDS_CONVERSATION
+  reviewReason String? // why ops should look at it; null = no review needed
   reviewedBy   String?
   provider     String?
   createdAt    DateTime        @default(now())
@@ -233,11 +249,11 @@ model VideoIntro {
   worker      Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
   promptKey   String
   promptText  String
-  filePath    String?   // relative to VIDEO_DIR; null for sample data or after deletion
+  filePath    String? // relative to VIDEO_DIR; null for sample data or after deletion
   mimeType    String?
   durationSec Int?
   transcript  String?
-  result      Json?     // VideoResult
+  result      Json? // VideoResult
   status      String    @default("DRAFT") // DRAFT | SCORED | NEEDS_HUMAN
   provider    String?
   consentAt   DateTime
@@ -246,4 +262,95 @@ model VideoIntro {
   deleteAfter DateTime?
 
   @@index([workerId])
+}
+
+enum ReferenceStatus {
+  REQUESTED
+  SUBMITTED
+  DECLINED
+  EXPIRED
+}
+
+enum Rehire {
+  YES
+  UNSURE
+  NO
+}
+
+// A reference from the student's placement supervisor, collected through a one-time link.
+model PlacementReference {
+  id              String          @id @default(cuid())
+  workerId        String
+  worker          Worker          @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  facilityId      String? // set when the placement was at a partner facility
+  facility        Facility?       @relation(fields: [facilityId], references: [id])
+  facilityName    String
+  supervisorName  String
+  supervisorEmail String
+  supervisorRole  String?
+  placementHours  Int
+  // sha256 of the supervisor's one-time link token; the token itself is never stored. Only RTO staff
+  // issue links, so a student can never fill in their own reference.
+  tokenHash       String?         @unique
+  linkIssuedAt    DateTime?
+  status          ReferenceStatus @default(REQUESTED)
+  requestedBy     String // "rto:<id>" or "worker:<id>"
+  shareConsentAt  DateTime // student agreed the reference is shown to facilities they're matched to
+  expiresAt       DateTime?
+  reliability     Int?
+  careQuality     Int?
+  teamwork        Int?
+  communication   Int?
+  wouldRehire     Rehire?
+  comment         String?
+  submittedAt     DateTime?
+  createdAt       DateTime        @default(now())
+
+  @@index([workerId])
+}
+
+// In-app alerts. SMS delivery is added with the SMS provider in milestone 5.
+model Notification {
+  id        String    @id @default(cuid())
+  workerId  String
+  worker    Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  kind      String // "expiry", "refresher", "reference"
+  title     String
+  body      String
+  link      String?
+  dedupeKey String?   @unique
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@index([workerId, createdAt])
+}
+
+// A short refresher course the RTO runs, such as CPR or first aid.
+model RefresherSession {
+  id             String             @id @default(cuid())
+  credentialType CredentialType
+  startsAt       DateTime
+  endsAt         DateTime
+  location       String
+  capacity       Int
+  bookings       RefresherBooking[]
+}
+
+enum RefresherStatus {
+  BOOKED
+  CANCELLED
+  ATTENDED
+  NO_SHOW
+}
+
+model RefresherBooking {
+  id        String           @id @default(cuid())
+  sessionId String
+  session   RefresherSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  workerId  String
+  worker    Worker           @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  status    RefresherStatus  @default(BOOKED)
+  createdAt DateTime         @default(now())
+
+  @@unique([sessionId, workerId])
 }
