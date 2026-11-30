@@ -114,6 +114,7 @@ model Worker {
   notifications     Notification[]
   refresherBookings RefresherBooking[]
   reviewTasks       ReviewTask[]
+  answerClips       AnswerClip[]
 }
 
 model Credential {
@@ -250,6 +251,26 @@ model Interview {
   reviewNote String?
 
   @@index([workerId, status])
+}
+
+// A spoken answer to one interview question. Only the transcript (checked by the worker) is scored.
+// Seen by the worker, RTO staff and CareMatch reviewers; never shown to facilities.
+model AnswerClip {
+  id          String    @id @default(cuid())
+  workerId    String
+  worker      Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  interviewId String
+  questionId  String
+  filePath    String? // relative to VIDEO_DIR; null after deletion
+  mimeType    String?
+  durationSec Int?
+  transcript  String? // stand-in or machine captions, before the worker corrects them
+  consentAt   DateTime
+  createdAt   DateTime  @default(now())
+  deleteAfter DateTime?
+  deletedAt   DateTime?
+
+  @@index([interviewId])
 }
 
 // 60 to 120 second video intro. Only the transcript is ever scored.

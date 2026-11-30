@@ -4,7 +4,10 @@ import { BAND_LABELS, QUESTIONS, TAG_LABELS, type Band, type InterviewRole } fro
 import { ROLE_LABELS } from "@/lib/compliance";
 import { WorkerSubpage } from "@/components/WorkerSubpage";
 import { Button, Card, Pill, Progress, SectionTitle } from "@/components/ui";
-import { answerQuestion, beginInterview } from "../screening-actions";
+import { answerQuestion, beginInterview, deleteInterviewClips } from "../screening-actions";
+import { db } from "@/lib/db";
+import Link from "next/link";
+import { AnswerRecorder } from "./AnswerRecorder";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +23,7 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
         <Card>
           <h1 className="text-lg font-semibold">Five real situations, in your own words</h1>
           <p className="mt-2 text-sm text-zinc-600">
-            You&apos;ll read five short scenarios from aged care or disability support and type what you would do. It takes 10 to 15 minutes. There are no trick questions.
+            You&apos;ll read five short scenarios from aged care or disability support and say what you would do. Type each answer, or record yourself saying it if that&apos;s easier. It takes 10 to 15 minutes. There are no trick questions.
           </p>
         </Card>
         <Card>
@@ -31,7 +34,7 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
             <li>✓ Following the care plan, reporting and asking for help</li>
           </ul>
           <SectionTitle>What we don&apos;t</SectionTitle>
-          <p className="text-sm text-zinc-600">Spelling, grammar or how formal your writing is. Write the way you&apos;d explain it to a team leader.</p>
+          <p className="text-sm text-zinc-600">Spelling, grammar or how formal your writing is. For recorded answers, only the words you say are read: never your face, accent, expressions or manner. Answer the way you&apos;d explain it to a team leader.</p>
         </Card>
         <Card className="text-sm text-zinc-600">
           <p>
@@ -51,6 +54,8 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
 
   if (it.status === "IN_PROGRESS") {
     const q = qs[answers.length];
+    const found = sp.clip ? await db.answerClip.findUnique({ where: { id: sp.clip } }) : null;
+    const clip = found && found.workerId === s.id && found.interviewId === it.id && found.questionId === q.id && !found.deletedAt ? found : null;
     return (
       <WorkerSubpage title="Screening interview">
         <div>
@@ -63,28 +68,57 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
           <p className="text-base font-medium leading-relaxed">{q.text}</p>
         </Card>
         {sp.short && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Please add a bit more detail, at least a couple of sentences.</p>}
-        <form action={answerQuestion} className="space-y-3">
-          <input type="hidden" name="interviewId" value={it.id} />
-          <input type="hidden" name="questionId" value={q.id} />
-          <label htmlFor="answer" className="sr-only">
-            Your answer
-          </label>
-          <textarea
-            id="answer"
-            name="answer"
-            rows={8}
-            required
-            minLength={MIN_ANSWER_CHARS}
-            placeholder="What would you do, step by step?"
-            className="w-full rounded-xl border border-zinc-300 bg-white p-3 text-base"
-          />
-          <Button className="w-full py-3">{answers.length + 1 === qs.length ? "Finish and get my summary" : "Next question"}</Button>
-        </form>
+        {clip ? (
+          <>
+            {clip.filePath && <video src={`/api/interview/clip/${clip.id}`} controls playsInline className="aspect-[4/3] w-full rounded-2xl bg-black" />}
+            <Card className="text-sm">
+              <p className="font-medium">Check the transcript of your answer</p>
+              <p className="mt-1 text-zinc-600">This is what gets scored. Fix anything the captions got wrong so it matches what you said.</p>
+            </Card>
+            <form action={answerQuestion} className="space-y-3">
+              <input type="hidden" name="interviewId" value={it.id} />
+              <input type="hidden" name="questionId" value={q.id} />
+              <input type="hidden" name="clipId" value={clip.id} />
+              <label htmlFor="answer" className="sr-only">Transcript of your answer</label>
+              <textarea id="answer" name="answer" rows={8} required minLength={MIN_ANSWER_CHARS} defaultValue={clip.transcript ?? ""} className="w-full rounded-xl border border-zinc-300 bg-white p-3 text-base" />
+              <Button className="w-full py-3">{answers.length + 1 === qs.length ? "Finish and get my summary" : "Next question"}</Button>
+            </form>
+            <Link href="/worker/interview?mode=video" className="block text-center text-sm font-medium text-brand-700">Record it again</Link>
+          </>
+        ) : sp.mode === "video" ? (
+          <>
+            {sp.gone && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">That recording is no longer available. Please record it again.</p>}
+            <AnswerRecorder interviewId={it.id} questionId={q.id} />
+            <Link href="/worker/interview" className="block text-center text-sm font-medium text-brand-700">Type my answer instead</Link>
+          </>
+        ) : (
+          <>
+            <form action={answerQuestion} className="space-y-3">
+              <input type="hidden" name="interviewId" value={it.id} />
+              <input type="hidden" name="questionId" value={q.id} />
+              <label htmlFor="answer" className="sr-only">
+                Your answer
+              </label>
+              <textarea
+                id="answer"
+                name="answer"
+                rows={8}
+                required
+                minLength={MIN_ANSWER_CHARS}
+                placeholder="What would you do, step by step?"
+                className="w-full rounded-xl border border-zinc-300 bg-white p-3 text-base"
+              />
+              <Button className="w-full py-3">{answers.length + 1 === qs.length ? "Finish and get my summary" : "Next question"}</Button>
+            </form>
+            <Link href="/worker/interview?mode=video" className="block text-center text-sm font-medium text-brand-700">Prefer to say it? Record your answer</Link>
+          </>
+        )}
       </WorkerSubpage>
     );
   }
 
   const r = interviewResult(it);
+  const recordings = await db.answerClip.count({ where: { interviewId: it.id, deletedAt: null } });
   return (
     <WorkerSubpage title="Screening interview">
       <Card>
@@ -123,6 +157,17 @@ export default async function InterviewPage({ searchParams }: { searchParams: Pr
       {it.band === "NEEDS_CONVERSATION" && (
         <Card className="text-sm text-zinc-600">A trainer will be in touch for a short chat about a couple of your answers. This doesn&apos;t stop you finishing the rest of your checklist.</Card>
       )}
+      {recordings > 0 && (
+        <Card className="text-sm">
+          <p className="font-medium">Your recorded answers</p>
+          <p className="mt-1 text-zinc-600">{recordings} {recordings === 1 ? "recording is" : "recordings are"} kept for your RTO and CareMatch reviewers. Facilities never see them. Deleting them keeps your transcripts and your summary.</p>
+          <form action={deleteInterviewClips} className="mt-2">
+            <input type="hidden" name="interviewId" value={it.id} />
+            <Button variant="secondary">Delete my recordings</Button>
+          </form>
+        </Card>
+      )}
+      {sp.clipsDeleted && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">Your recordings have been deleted.</p>}
       <p className="px-1 text-xs text-zinc-500">
         Think something&apos;s wrong? Ask your trainer or reply to your CareMatch SMS and a person will review your answers. Facilities see your summary and tags, not your scores.
       </p>

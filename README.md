@@ -105,3 +105,11 @@ npm run demo:build                      # writes demo/dist/carematch-demo.html (
 - **Outcomes** (`/rto/outcomes`, CSV at `/api/rto/outcomes.csv`): fill rate and graduates working within 30 days against the
   pilot targets (70% and 50%), time to fill, days to first shift, repeat bookings, renewals and rehire rate, by cohort and
   per student. The CSV is safe to open in Excel (no formula injection).
+
+## Video answers to interview questions
+
+Workers can type each interview answer or record themselves saying it (`/worker/interview?mode=video`). A spoken answer is
+stored as an `AnswerClip`; the worker checks and corrects its transcript, and only that transcript is scored, never the
+video. Clips are visible to the worker, RTO staff and ops reviewers (`/api/interview/clip/<id>`), never facilities. After
+scoring, the worker can delete their recordings; the transcripts stay as their answers. Captions are stand-ins until
+Amazon Transcribe is connected in milestone 5.

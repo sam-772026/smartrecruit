@@ -122,7 +122,9 @@ async function InterviewReview({ taskId, subjectId, canAct }: { taskId: string; 
   if (!it) return <Card><p className="text-sm">Interview not found.</p></Card>;
   const r = it.result as InterviewResult | null;
   const qs = QUESTIONS[it.role as InterviewRole];
-  const answers = it.answers as { questionId: string; answer: string }[];
+  const answers = it.answers as { questionId: string; answer: string; clipId?: string }[];
+  const clipIds = answers.map((a) => a.clipId).filter((x): x is string => !!x);
+  const clips = new Map((await db.answerClip.findMany({ where: { id: { in: clipIds } } })).map((c) => [c.id, c]));
   return (
     <>
       <Card>
@@ -135,6 +137,7 @@ async function InterviewReview({ taskId, subjectId, canAct }: { taskId: string; 
       </Card>
       <Card>
         <SectionTitle>Answers</SectionTitle>
+        {clipIds.length > 0 && <p className="mb-2 text-xs text-zinc-500">Some answers were spoken. Judge what they say, as in the transcript, not accent, looks or manner.</p>}
         <ol className="space-y-3 text-sm">
           {qs.map((q, i) => {
             const a = answers.find((x) => x.questionId === q.id);
@@ -142,7 +145,10 @@ async function InterviewReview({ taskId, subjectId, canAct }: { taskId: string; 
             return (
               <li key={q.id}>
                 <p className="font-medium">{i + 1}. {q.text}</p>
-                <p className="mt-1 rounded bg-zinc-50 p-2">{a?.answer ?? "No answer"}</p>
+                {a?.clipId && (clips.get(a.clipId)?.filePath ? (
+                  <video src={`/api/interview/clip/${a.clipId}`} controls preload="none" playsInline className="mt-1 aspect-video w-full max-w-sm rounded-lg bg-black" />
+                ) : <p className="mt-1 text-xs text-zinc-500">Spoken answer; the worker has deleted the recording.</p>)}
+                <p className="mt-1 rounded bg-zinc-50 p-2">{a?.clipId && <span className="mr-1 text-xs font-medium text-zinc-500">Transcript:</span>}{a?.answer ?? "No answer"}</p>
                 {sc && <p className="mt-1 text-xs text-zinc-500">Safety {sc.safety}/4 · person-centred {sc.personCentred}/4 · procedure {sc.procedure}/4 · {sc.comment}</p>}
                 <p className="text-xs text-zinc-400">Look for: {q.lookFor.join("; ")}</p>
               </li>
