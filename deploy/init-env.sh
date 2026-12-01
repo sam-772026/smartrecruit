@@ -22,8 +22,15 @@ fi
 
 echo
 echo "Anthropic API key (from console.anthropic.com). It won't show as you type or paste."
+echo "Press Enter to skip for now: interviews are then scored by a simple stand-in, good for testing only."
 read -rsp "API key: " apikey; echo
-[[ $apikey == sk-ant-* ]] || echo "Note: that doesn't look like an Anthropic key (they start with sk-ant-). You can fix it later in deploy/.env."
+if [[ -z $apikey ]]; then
+  provider=stub
+  echo "No key: using the stand-in scorer. Add a key later by running deploy/init-env.sh again."
+else
+  provider=anthropic
+  [[ $apikey == sk-ant-* ]] || echo "Note: that doesn't look like an Anthropic key (they start with sk-ant-). You can fix it later in deploy/.env."
+fi
 
 echo
 echo "Hiring panel logins for the staff pages. Enter an empty username when done."
@@ -46,7 +53,7 @@ cat > "$OUT" <<EOF
 SITE_DOMAIN=$domain
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 CRON_SECRET=$(openssl rand -hex 24)
-AI_PROVIDER=anthropic
+AI_PROVIDER=$provider
 ANTHROPIC_API_KEY=$apikey
 DATA_LOCATION=$location
 TRAEFIK_ENTRYPOINT=$ep
