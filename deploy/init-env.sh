@@ -5,10 +5,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=deploy/.env
 
+old() { [[ -f $OUT ]] && grep -m1 "^$1=" "$OUT" | cut -d= -f2- || true; }
 if [[ -f $OUT ]]; then
-  read -rp "deploy/.env already exists. Replace it? [y/N] " yn
+  read -rp "deploy/.env already exists. Replace it? (the database password is kept) [y/N] " yn
   [[ $yn == [yY] ]] || { echo "Left it as it is."; exit 0; }
 fi
+# The database was created with this password, so it must survive a re-run.
+dbpass=$(old POSTGRES_PASSWORD); dbpass=${dbpass:-$(openssl rand -hex 24)}
+cronsecret=$(old CRON_SECRET); cronsecret=${cronsecret:-$(openssl rand -hex 24)}
 
 read -rp "Web address (e.g. careers.example.com.au): " domain
 read -rp "Country where this server is (shown to candidates, e.g. Malaysia): " location
@@ -22,8 +26,15 @@ fi
 
 echo
 echo "Anthropic API key (from console.anthropic.com). It won't show as you type or paste."
+echo "Press Enter to skip for now: interviews are then scored by a simple stand-in, good for testing only."
 read -rsp "API key: " apikey; echo
-[[ $apikey == sk-ant-* ]] || echo "Note: that doesn't look like an Anthropic key (they start with sk-ant-). You can fix it later in deploy/.env."
+if [[ -z $apikey ]]; then
+  provider=stub
+  echo "No key: using the stand-in scorer. Add a key later by running deploy/init-env.sh again, then: deploy/compose.sh up -d"
+else
+  provider=anthropic
+  [[ $apikey == sk-ant-* ]] || echo "Note: that doesn't look like an Anthropic key (they start with sk-ant-). You can fix it later in deploy/.env."
+fi
 
 echo
 echo "Hiring panel logins for the staff pages. Enter an empty username when done."
@@ -44,9 +55,9 @@ done
 umask 077
 cat > "$OUT" <<EOF
 SITE_DOMAIN=$domain
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
-CRON_SECRET=$(openssl rand -hex 24)
-AI_PROVIDER=anthropic
+POSTGRES_PASSWORD=$dbpass
+CRON_SECRET=$cronsecret
+AI_PROVIDER=$provider
 ANTHROPIC_API_KEY=$apikey
 DATA_LOCATION=$location
 TRAEFIK_ENTRYPOINT=$ep
