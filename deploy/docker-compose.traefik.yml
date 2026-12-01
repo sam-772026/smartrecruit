@@ -31,13 +31,14 @@ services:
       APP_URL: https://${SITE_DOMAIN}
     volumes:
       - videos:/data/videos
-    networks: [internal, traefik]
+    networks: [internal]
     depends_on:
       db:
         condition: service_healthy
     labels:
       - traefik.enable=true
-      - traefik.docker.network=${TRAEFIK_NETWORK}
+      # Traefik reaches the app on this project's own network (works when Traefik uses host networking too).
+      - traefik.docker.network=carematch_internal
       - traefik.http.services.carematch.loadbalancer.server.port=3000
       # Candidate links are public.
       - traefik.http.routers.carematch-public.rule=Host(`${SITE_DOMAIN}`) && (PathPrefix(`/apply`) || PathPrefix(`/api/apply`) || PathPrefix(`/_next`) || Path(`/favicon.ico`) || Path(`/manifest.webmanifest`))
@@ -62,9 +63,7 @@ services:
 
 networks:
   internal:
-  traefik:
-    external: true
-    name: ${TRAEFIK_NETWORK}
+    name: carematch_internal
 
 volumes:
   pgdata:
