@@ -1,4 +1,5 @@
 # Runs the app, Postgres and Caddy (HTTPS) on one VPS. Only Caddy is reachable from the internet.
+name: carematch
 # Usage (from the repo root): docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 services:
   db:
