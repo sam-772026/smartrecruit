@@ -14,10 +14,10 @@ import { BAND_LABELS, QUESTIONS, type InterviewResult, type InterviewRole } from
 import { readiness } from "../src/lib/compliance";
 import { fmtDay, parseSydneyLocal } from "../src/lib/time";
 import { toMatchWorker, uid, type Db, type ReviewTask, type Worker } from "./store";
-import { Banner, Btn, Card, Pill, Title } from "./ui";
+import { Banner, Btn, Card, Pill, StaffFrame, Title } from "./ui";
 
 type Update = (fn: (d: Db) => void) => void;
-const field = "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm";
+const field = "mt-1 w-full rounded-control border border-line-strong bg-raised px-3 py-2 text-sm";
 const ME = "K. Morgan";
 const H = 3_600_000;
 
@@ -50,7 +50,7 @@ export function AddCheck({ update, w, type, done }: { update: Update; w: Worker;
       <Card className="space-y-2 text-sm">
         <p className="text-lg font-semibold">Sent for checking</p>
         <p>Our team checks it against {rule.register?.name ?? "the issuing body"}, usually within a day. We&apos;ll let you know here.</p>
-        <p className="text-zinc-500">Demo: sign in as CareMatch ops from the home screen to verify it.</p>
+        <p className="text-muted">Demo: sign in as CareMatch ops from the home screen to verify it.</p>
         <Btn className="w-full" onClick={done}>Back to my wallet</Btn>
       </Card>
     );
@@ -89,13 +89,13 @@ export function AddCheck({ update, w, type, done }: { update: Update; w: Worker;
           </label>
         )}
         <label className="flex items-start gap-2">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4 accent-brand-600" />
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 size-4 accent-accent" />
           <span>I agree to CareMatch checking this with {rule.register?.name ?? "the issuing body"}.</span>
         </label>
         <Btn className="w-full py-3" onClick={submit}>Send for checking</Btn>
-        <button className="text-xs text-brand-700 underline" onClick={() => { setNumber(SAMPLE_NUMBERS[type] ?? ""); setExp(new Date(Date.now() + 2 * 365 * 86_400_000).toISOString().slice(0, 10)); setConsent(true); }}>Fill example</button>
+        <button className="text-xs text-accent-ink underline" onClick={() => { setNumber(SAMPLE_NUMBERS[type] ?? ""); setExp(new Date(Date.now() + 2 * 365 * 86_400_000).toISOString().slice(0, 10)); setConsent(true); }}>Fill example</button>
       </Card>
-      <p className="text-xs text-zinc-500">It counts for shifts once we&apos;ve confirmed it. We only keep the number and expiry, not a copy of the document.</p>
+      <p className="text-xs text-muted">It counts for shifts once we&apos;ve confirmed it. We only keep the number and expiry, not a copy of the document.</p>
     </div>
   );
 }
@@ -114,7 +114,7 @@ const slaText = (t: ReviewTask, now: Date) => {
   return s === "overdue" ? `Overdue by ${h} h` : `Due in ${h} h`;
 };
 
-export function OpsConsole({ db, update }: { db: Db; update: Update }) {
+export function OpsConsole({ db, update, onSwitch }: { db: Db; update: Update; onSwitch: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [view, setView] = useState<"queue" | "done">("queue");
   const [flash, setFlash] = useState<string | null>(null);
@@ -126,27 +126,23 @@ export function OpsConsole({ db, update }: { db: Db; update: Update }) {
   const finish = (msg: string) => { setOpen(null); setFlash(msg); window.scrollTo(0, 0); };
 
   return (
-    <div>
-      <header className="border-b border-black/5 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-6 px-4 py-3">
-          <div><p className="text-xs font-semibold text-brand-600">CareMatch · Ops</p><p className="font-semibold">Review queue · {ME}</p></div>
-          <nav className="flex gap-1">
-            {([["queue", "Queue"], ["done", "Done today"]] as const).map(([k, l]) => (
-              <button key={k} onClick={() => { setView(k); setOpen(null); }} className={`rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 ${view === k && !open ? "bg-zinc-100 text-ink" : "text-zinc-600"}`}>{l}</button>
-            ))}
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-6xl space-y-4 px-4 py-6">
+    <StaffFrame
+      title="CareMatch ops"
+      subtitle={`Review queue · ${ME}`}
+      nav={[{ key: "queue", label: "Open items", icon: "inbox", badge: tasks.length }, { key: "done", label: "Done today", icon: "checkCircle" }]}
+      active={open ? null : view}
+      onSelect={(k) => { setView(k); setOpen(null); }}
+      onSwitch={onSwitch}
+    >
         {flash && !task && <Banner tone="green">Done: {flash}. Next item is at the top of the queue.</Banner>}
         {task ? (
           <TaskView db={db} update={update} task={task} back={() => setOpen(null)} finish={finish} />
         ) : view === "done" ? (
           <Card className="p-0">
-            <div className="border-b border-black/5 px-4 py-3 font-semibold">Done in the last 24 hours</div>
-            {doneToday.length === 0 ? <p className="p-4 text-sm text-zinc-500">Nothing yet.</p> : doneToday.map((t) => (
-              <div key={t.id} className="flex justify-between border-t border-black/5 px-4 py-3 text-sm first:border-0">
-                <span>{worker(t.workerId)?.name} · {KIND_LABELS[t.kind]}</span><span className="text-zinc-500">{t.outcome?.replace("band:", "")}</span>
+            <div className="border-b border-line px-4 py-3 font-semibold">Done in the last 24 hours</div>
+            {doneToday.length === 0 ? <p className="p-4 text-sm text-muted">Nothing yet.</p> : doneToday.map((t) => (
+              <div key={t.id} className="flex justify-between border-t border-line px-4 py-3 text-sm first:border-0">
+                <span>{worker(t.workerId)?.name} · {KIND_LABELS[t.kind]}</span><span className="text-muted">{t.outcome?.replace("band:", "")}</span>
               </div>
             ))}
           </Card>
@@ -154,18 +150,18 @@ export function OpsConsole({ db, update }: { db: Db; update: Update }) {
           <>
             <div className="grid gap-4 sm:grid-cols-4">
               {(Object.keys(KIND_LABELS) as TaskKind[]).map((k) => (
-                <Card key={k}><p className="text-sm text-zinc-500">{KIND_LABELS[k]}</p><p className="text-2xl font-bold">{tasks.filter((t) => t.kind === k).length}</p><p className="text-xs text-zinc-400">Target: within {k === "CREDENTIAL" ? 24 : 48} h</p></Card>
+                <Card key={k}><p className="text-sm text-muted">{KIND_LABELS[k]}</p><p className="text-2xl font-bold">{tasks.filter((t) => t.kind === k).length}</p><p className="text-xs text-faint">Target: within {k === "CREDENTIAL" ? 24 : 48} h</p></Card>
               ))}
-              <Card className={tasks.some((t) => slaState(t.dueAt, now) === "overdue") ? "border-rose-200" : ""}><p className="text-sm text-zinc-500">Overdue</p><p className="text-2xl font-bold">{tasks.filter((t) => slaState(t.dueAt, now) === "overdue").length}</p></Card>
+              <Card className={tasks.some((t) => slaState(t.dueAt, now) === "overdue") ? "border-bad/30" : ""}><p className="text-sm text-muted">Overdue</p><p className="text-2xl font-bold">{tasks.filter((t) => slaState(t.dueAt, now) === "overdue").length}</p></Card>
             </div>
             <Card className="p-0">
-              <div className="border-b border-black/5 px-4 py-3 font-semibold">Open items</div>
-              {tasks.length === 0 && <p className="p-4 text-sm text-zinc-500">The queue is empty. Add a check as a worker to see one arrive.</p>}
+              <div className="border-b border-line px-4 py-3 font-semibold">Open items</div>
+              {tasks.length === 0 && <p className="p-4 text-sm text-muted">The queue is empty. Add a check as a worker to see one arrive.</p>}
               {tasks.map((t) => {
                 const w = worker(t.workerId);
                 return (
-                  <button key={t.id} onClick={() => { setOpen(t.id); setFlash(null); }} className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-black/5 px-4 py-3 text-left text-sm first:border-0 hover:bg-zinc-50">
-                    <div><p className="font-medium">{t.reason}</p><p className="text-xs text-zinc-500">{w?.name} ({w?.studentId}) · {KIND_LABELS[t.kind]} · waiting {ago(t.createdAt, now)}{t.claimedBy ? ` · ${t.claimedBy} reviewing` : ""}</p></div>
+                  <button key={t.id} onClick={() => { setOpen(t.id); setFlash(null); }} className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 text-left text-sm first:border-0 hover:bg-surface">
+                    <div><p className="font-medium">{t.reason}</p><p className="text-xs text-muted">{w?.name} ({w?.studentId}) · {KIND_LABELS[t.kind]} · waiting {ago(t.createdAt, now)}{t.claimedBy ? ` · ${t.claimedBy} reviewing` : ""}</p></div>
                     <Pill tone={SLA_TONE[slaState(t.dueAt, now)]}>{slaText(t, now)}</Pill>
                   </button>
                 );
@@ -173,8 +169,7 @@ export function OpsConsole({ db, update }: { db: Db; update: Update }) {
             </Card>
           </>
         )}
-      </main>
-    </div>
+    </StaffFrame>
   );
 }
 
@@ -185,11 +180,11 @@ function TaskView({ db, update, task, back, finish }: { db: Db; update: Update; 
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="space-y-4">
         <Card>
-          <p className="text-xs font-semibold uppercase text-zinc-500">{KIND_LABELS[task.kind]}</p>
+          <p className="text-xs font-semibold uppercase text-muted">{KIND_LABELS[task.kind]}</p>
           <p className="text-lg font-semibold">{w.name}</p>
-          <p className="text-sm text-zinc-500">{w.studentId} · {w.suburb} · {w.visaType === "STUDENT" ? "student visa" : w.visaType.toLowerCase().replace(/_/g, " ")}</p>
+          <p className="text-sm text-muted">{w.studentId} · {w.suburb} · {w.visaType === "STUDENT" ? "student visa" : w.visaType.toLowerCase().replace(/_/g, " ")}</p>
           <p className="mt-2 text-sm">{task.reason}</p>
-          <p className="text-xs text-zinc-500">Opened {fmtDay(task.createdAt)} · due {fmtDay(task.dueAt)}</p>
+          <p className="text-xs text-muted">Opened {fmtDay(task.createdAt)} · due {fmtDay(task.dueAt)}</p>
           <div className="mt-3 flex gap-2">
             {mine
               ? <Btn variant="secondary" onClick={() => update((d) => Object.assign(d.reviewTasks.find((t) => t.id === task.id)!, { claimedBy: null, claimedAt: null }))}>Put back in the queue</Btn>
@@ -260,14 +255,14 @@ function CredentialReview({ db, update, task, canAct, finish }: ReviewProps) {
       <Card className="text-sm">
         <Title>{label}</Title>
         <dl className="grid grid-cols-2 gap-y-1">
-          <dt className="text-zinc-500">Number given</dt><dd className="font-mono">{c.number}</dd>
-          {c.expiresAt && <><dt className="text-zinc-500">Expiry given</dt><dd>{fmtDay(c.expiresAt)}</dd></>}
-          <dt className="text-zinc-500">Added by</dt><dd>{c.addedBy ?? "worker"}{c.createdAt ? ` on ${fmtDay(c.createdAt)}` : ""}</dd>
+          <dt className="text-muted">Number given</dt><dd className="font-mono">{c.number}</dd>
+          {c.expiresAt && <><dt className="text-muted">Expiry given</dt><dd>{fmtDay(c.expiresAt)}</dd></>}
+          <dt className="text-muted">Added by</dt><dd>{c.addedBy ?? "worker"}{c.createdAt ? ` on ${fmtDay(c.createdAt)}` : ""}</dd>
         </dl>
         <p className="mt-3 font-semibold">How to check it</p>
-        {rule.register && <a href={rule.register.url} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline">{rule.register.name} ↗</a>}
+        {rule.register && <a href={rule.register.url} target="_blank" rel="noreferrer" className="font-medium text-accent-ink underline">{rule.register.name} ↗</a>}
         <ol className="mt-1 list-decimal pl-5">{rule.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-        <p className="mt-2 text-xs text-zinc-500">Automation: {rule.apiPath}</p>
+        <p className="mt-2 text-xs text-muted">Automation: {rule.apiPath}</p>
       </Card>
       {canAct ? (
         <div className="grid gap-4 md:grid-cols-2">
@@ -276,7 +271,7 @@ function CredentialReview({ db, update, task, canAct, finish }: ReviewProps) {
             <label className="block">Number as shown on the register<input value={number} onChange={(e) => setNumber(e.target.value)} className={field} /></label>
             {rule.needsExpiry && <label className="block">Expiry as shown<input type="date" value={exp} onChange={(e) => setExp(e.target.value)} className={field} /></label>}
             {c.type === "VISA_WORK_RIGHTS" && <label className="block">Work conditions<input value={conditions} onChange={(e) => setConditions(e.target.value)} placeholder="e.g. 8105" className={field} /></label>}
-            <label className="flex items-start gap-2"><input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 size-4 accent-brand-600" /><span>I checked this against the official source just now.</span></label>
+            <label className="flex items-start gap-2"><input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 size-4 accent-accent" /><span>I checked this against the official source just now.</span></label>
             <Btn className="w-full" onClick={verify}>Mark verified</Btn>
           </Card>
           <Card className="space-y-3 text-sm">
@@ -284,11 +279,11 @@ function CredentialReview({ db, update, task, canAct, finish }: ReviewProps) {
             <label className="block">Message to the worker<textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={4} className={field} placeholder="e.g. The number doesn't match the register. Please check your clearance letter and send it again." /></label>
             <div className="flex gap-2">
               <Btn variant="secondary" className="flex-1" onClick={() => refuse("more-info")}>Ask for more</Btn>
-              <Btn variant="secondary" className="flex-1 text-rose-700" onClick={() => refuse("reject")}>Reject</Btn>
+              <Btn variant="secondary" className="flex-1 text-bad" onClick={() => refuse("reject")}>Reject</Btn>
             </div>
           </Card>
         </div>
-      ) : <p className="text-sm text-zinc-500">Press Start reviewing to record a decision.</p>}
+      ) : <p className="text-sm text-muted">Press Start reviewing to record a decision.</p>}
     </>
   );
 }
@@ -325,10 +320,10 @@ function InterviewReview({ db, update, task, canAct, finish }: ReviewProps) {
             return (
               <li key={q.id}>
                 <p className="font-medium">{i + 1}. {q.text}</p>
-                {a?.clipId && <div className="mt-1 grid aspect-video max-w-sm place-items-center rounded-lg bg-zinc-800 text-xs text-zinc-300">Spoken answer: the clip plays here in the app</div>}
-                <p className="mt-1 rounded bg-zinc-50 p-2">{a?.clipId && <span className="mr-1 text-xs font-medium text-zinc-500">Transcript:</span>}{a?.answer ?? "No answer"}</p>
-                {sc && <p className="mt-1 text-xs text-zinc-500">Safety {sc.safety}/4 · person-centred {sc.personCentred}/4 · procedure {sc.procedure}/4 · {sc.comment}</p>}
-                <p className="text-xs text-zinc-400">Look for: {q.lookFor.join("; ")}</p>
+                {a?.clipId && <div className="mt-1 grid aspect-video max-w-sm place-items-center rounded-card bg-zinc-800 text-xs text-zinc-300">Spoken answer: the clip plays here in the app</div>}
+                <p className="mt-1 rounded bg-surface p-2">{a?.clipId && <span className="mr-1 text-xs font-medium text-muted">Transcript:</span>}{a?.answer ?? "No answer"}</p>
+                {sc && <p className="mt-1 text-xs text-muted">Safety {sc.safety}/4 · person-centred {sc.personCentred}/4 · procedure {sc.procedure}/4 · {sc.comment}</p>}
+                <p className="text-xs text-faint">Look for: {q.lookFor.join("; ")}</p>
               </li>
             );
           })}
@@ -339,13 +334,13 @@ function InterviewReview({ db, update, task, canAct, finish }: ReviewProps) {
           <Title>Your decision</Title>
           <div className="flex flex-wrap gap-3">
             {(Object.keys(BAND_LABELS) as ReviewBand[]).map((b) => (
-              <label key={b} className="flex items-center gap-2"><input type="radio" checked={band === b} onChange={() => setBand(b)} className="accent-brand-600" />{BAND_LABELS[b]}</label>
+              <label key={b} className="flex items-center gap-2"><input type="radio" checked={band === b} onChange={() => setBand(b)} className="accent-accent" />{BAND_LABELS[b]}</label>
             ))}
           </div>
           <label className="block">Note (kept on file, not shown to facilities)<textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className={field} placeholder="e.g. Called them; they would wait for a second staff member and report the fall. Safe to work." /></label>
           <Btn onClick={save}>Save decision</Btn>
         </Card>
-      ) : <p className="text-sm text-zinc-500">Press Start reviewing to record a decision.</p>}
+      ) : <p className="text-sm text-muted">Press Start reviewing to record a decision.</p>}
     </>
   );
 }
@@ -366,9 +361,9 @@ function VideoReview({ db, update, task, canAct, finish }: ReviewProps) {
     <>
       <Card className="text-sm">
         <Title>Transcript</Title>
-        <p className="text-xs text-zinc-500">&ldquo;{v.promptText}&rdquo;</p>
+        <p className="text-xs text-muted">&ldquo;{v.promptText}&rdquo;</p>
         <p className="mt-2 whitespace-pre-wrap">{v.transcript}</p>
-        <p className="mt-2 text-xs text-zinc-500">Judge what they say and whether it&apos;s understandable. Not accent, looks or manner.</p>
+        <p className="mt-2 text-xs text-muted">Judge what they say and whether it&apos;s understandable. Not accent, looks or manner.</p>
       </Card>
       {canAct && (
         <Card className="space-y-3 text-sm">
@@ -445,18 +440,18 @@ export function RtoImport({ db, update }: { db: Db; update: Update }) {
               <Btn disabled={!text.trim()} onClick={() => run(text)}>Preview changes</Btn>
               <Btn variant="secondary" onClick={() => { setText(SAMPLE_RESULTS_CSV); setDone(null); }}>Try the sample file</Btn>
             </div>
-            <p className="text-xs text-zinc-500">The app also takes a file upload.</p>
+            <p className="text-xs text-muted">The app also takes a file upload.</p>
           </Card>
         ) : (
           <>
             <Card>
-              <p className="text-sm text-zinc-600">Read a {preview.shape === "results" ? "results list (one row per unit)" : "student list"} with {preview.plan.length} students. <b>{preview.plan.filter((p) => p.kind !== "unchanged").length}</b> will change. Nothing has been saved yet.</p>
+              <p className="text-sm text-muted">Read a {preview.shape === "results" ? "results list (one row per unit)" : "student list"} with {preview.plan.length} students. <b>{preview.plan.filter((p) => p.kind !== "unchanged").length}</b> will change. Nothing has been saved yet.</p>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="text-xs text-zinc-500"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Change</th><th className="pr-3">New units</th><th className="pr-3">Placement</th><th>First aid and CPR</th></tr></thead>
+                  <thead className="text-xs text-muted"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Change</th><th className="pr-3">New units</th><th className="pr-3">Placement</th><th>First aid and CPR</th></tr></thead>
                   <tbody>{preview.plan.map((r) => (
-                    <tr key={r.studentId} className="border-t border-zinc-100 align-top">
-                      <td className="py-2 pr-3"><div className="font-medium">{r.name}</div><div className="text-xs text-zinc-500">{r.studentId}</div></td>
+                    <tr key={r.studentId} className="border-t border-line align-top">
+                      <td className="py-2 pr-3"><div className="font-medium">{r.name}</div><div className="text-xs text-muted">{r.studentId}</div></td>
                       <td className="pr-3 pt-2"><Pill tone={KIND[r.kind][0]}>{KIND[r.kind][1]}</Pill></td>
                       <td className="pr-3 pt-2 text-xs">{r.newUnits.join(", ") || "None"}</td>
                       <td className="pr-3 pt-2 text-xs">{r.placementHours ? `${r.placementHours.from} → ${r.placementHours.to} hours` : "No change"}</td>
@@ -467,7 +462,7 @@ export function RtoImport({ db, update }: { db: Db; update: Update }) {
               </div>
             </Card>
             {preview.errors.length > 0 && (
-              <Card className="border-amber-200 bg-amber-50 text-sm">
+              <Card className="border-warn/30 bg-warn-soft text-sm">
                 <p className="font-semibold">Rows that will be ignored</p>
                 <ul className="mt-1 list-disc pl-5">{preview.errors.map((e, i) => <li key={i}>Line {e.line}: {e.message}</li>)}</ul>
               </Card>
@@ -479,8 +474,8 @@ export function RtoImport({ db, update }: { db: Db; update: Update }) {
           </>
         )}
       </div>
-      <Card className="h-fit text-sm text-zinc-600">
-        <p className="font-semibold text-zinc-900">What the import does</p>
+      <Card className="h-fit text-sm text-muted">
+        <p className="font-semibold text-ink">What the import does</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>Adds completed units (outcome 20, 51 or 60). Not-yet-competent and continuing results are skipped.</li>
           <li>Raises signed-off placement hours. It never lowers them.</li>
@@ -519,7 +514,7 @@ export function RtoOutcomes({ db }: { db: Db }) {
   const pct = (v: number | null) => (v === null ? "Not enough data" : `${v}%`);
   const target = (v: number | null, t: number) => <Pill tone={v === null ? "grey" : v >= t ? "green" : "amber"}>Pilot target {t}%</Pill>;
   const stat = (label: string, value: string, detail?: string, extra?: React.ReactNode) => (
-    <Card><p className="text-xs font-medium text-zinc-500">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p>{detail && <p className="mt-1 text-xs text-zinc-500">{detail}</p>}{extra && <div className="mt-2">{extra}</div>}</Card>
+    <Card><p className="text-xs font-medium text-muted">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p>{detail && <p className="mt-1 text-xs text-muted">{detail}</p>}{extra && <div className="mt-2">{extra}</div>}</Card>
   );
   return (
     <div className="space-y-6">
@@ -527,14 +522,14 @@ export function RtoOutcomes({ db }: { db: Db }) {
         <Title>Pilot outcomes</Title>
         <div className="flex flex-wrap gap-2 text-sm">
           {(Object.keys(PERIODS) as (keyof typeof PERIODS)[]).map((k) => (
-            <button key={k} onClick={() => setPeriod(k)} className={`rounded-full px-3 py-1 ${k === period ? "bg-brand-600 text-white" : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"}`}>{PERIODS[k]}</button>
+            <button key={k} onClick={() => setPeriod(k)} className={`rounded-full px-3 py-1 ${k === period ? "bg-accent text-on-accent" : "bg-surface text-ink hover:bg-surface"}`}>{PERIODS[k]}</button>
           ))}
           <Btn variant="secondary" className="py-1" onClick={() => setShowCsv((x) => !x)}>{showCsv ? "Hide CSV" : "Show CSV"}</Btn>
         </div>
       </div>
       {showCsv && (
         <Card className="text-sm">
-          <p className="text-xs text-zinc-500">The app downloads this as a file for RTO staff. Here it&apos;s shown so you can copy it.</p>
+          <p className="text-xs text-muted">The app downloads this as a file for RTO staff. Here it&apos;s shown so you can copy it.</p>
           <textarea readOnly rows={8} value={outcomesCsv(o)} className={`${field} font-mono text-xs`} />
         </Card>
       )}
@@ -552,19 +547,19 @@ export function RtoOutcomes({ db }: { db: Db }) {
         <Card>
           <p className="font-semibold">By cohort</p>
           <table className="mt-2 w-full text-left text-sm">
-            <thead className="text-xs text-zinc-500"><tr><th className="py-1">Cohort</th><th>Graduates</th><th>Working within 30 days</th></tr></thead>
-            <tbody>{o.byCohort.map((c) => <tr key={c.cohort} className="border-t border-zinc-100"><td className="py-2">{c.cohort}</td><td>{c.graduates}</td><td>{c.withShift30} ({Math.round((c.withShift30 / c.graduates) * 100)}%)</td></tr>)}</tbody>
+            <thead className="text-xs text-muted"><tr><th className="py-1">Cohort</th><th>Graduates</th><th>Working within 30 days</th></tr></thead>
+            <tbody>{o.byCohort.map((c) => <tr key={c.cohort} className="border-t border-line"><td className="py-2">{c.cohort}</td><td>{c.graduates}</td><td>{c.withShift30} ({Math.round((c.withShift30 / c.graduates) * 100)}%)</td></tr>)}</tbody>
           </table>
         </Card>
       )}
       <Card className="p-0">
-        <div className="border-b border-black/5 px-4 py-3 font-semibold">Students</div>
+        <div className="border-b border-line px-4 py-3 font-semibold">Students</div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-xs text-zinc-500"><tr><th className="px-4 py-2">Student</th><th className="pr-3">Cohort</th><th className="pr-3">Stage</th><th className="pr-3">Graduated</th><th className="pr-3">First shift</th><th className="pr-3">Shifts</th><th className="pr-4">Ready to work</th></tr></thead>
+            <thead className="text-xs text-muted"><tr><th className="px-4 py-2">Student</th><th className="pr-3">Cohort</th><th className="pr-3">Stage</th><th className="pr-3">Graduated</th><th className="pr-3">First shift</th><th className="pr-3">Shifts</th><th className="pr-4">Ready to work</th></tr></thead>
             <tbody>{o.students.map((s) => (
-              <tr key={s.studentId + s.name} className="border-t border-zinc-100">
-                <td className="px-4 py-2"><div className="font-medium">{s.name}</div><div className="text-xs text-zinc-500">{s.studentId}</div></td>
+              <tr key={s.studentId + s.name} className="border-t border-line">
+                <td className="px-4 py-2"><div className="font-medium">{s.name}</div><div className="text-xs text-muted">{s.studentId}</div></td>
                 <td className="pr-3 text-xs">{s.cohort}</td><td className="pr-3">{STAGE[s.stage] ?? s.stage}</td>
                 <td className="pr-3 text-xs">{s.graduatedAt ? fmtDay(s.graduatedAt) : ""}</td>
                 <td className="pr-3 text-xs">{s.firstShiftAt ? `${fmtDay(s.firstShiftAt)}${s.daysToFirstShift !== null ? ` (${s.daysToFirstShift} days)` : ""}` : ""}</td>
@@ -635,13 +630,13 @@ export function RtoChecksImport({ db, update }: { db: Db; update: Update }) {
         ) : (
           <>
             <Card>
-              <p className="text-sm text-zinc-600">Read {preview.plan.length} checks. <b>{changes}</b> will be added. Nothing has been saved yet.</p>
+              <p className="text-sm text-muted">Read {preview.plan.length} checks. <b>{changes}</b> will be added. Nothing has been saved yet.</p>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="text-xs text-zinc-500"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Check</th><th className="pr-3">Reference</th><th className="pr-3">Expiry</th><th>What happens</th></tr></thead>
+                  <thead className="text-xs text-muted"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Check</th><th className="pr-3">Reference</th><th className="pr-3">Expiry</th><th>What happens</th></tr></thead>
                   <tbody>{preview.plan.map((p) => (
-                    <tr key={p.record.line} className="border-t border-zinc-100 align-top">
-                      <td className="py-2 pr-3"><div className="font-medium">{p.workerName ?? p.record.name}</div><div className="text-xs text-zinc-500">{p.record.studentId}</div></td>
+                    <tr key={p.record.line} className="border-t border-line align-top">
+                      <td className="py-2 pr-3"><div className="font-medium">{p.workerName ?? p.record.name}</div><div className="text-xs text-muted">{p.record.studentId}</div></td>
                       <td className="pr-3 pt-2">{p.record.rawType}</td>
                       <td className="pr-3 pt-2 font-mono text-xs">{p.record.number ?? ""}</td>
                       <td className="pr-3 pt-2 text-xs">{p.record.expiresAt ? fmtDay(p.record.expiresAt) : "None"}</td>
@@ -652,7 +647,7 @@ export function RtoChecksImport({ db, update }: { db: Db; update: Update }) {
               </div>
             </Card>
             {(preview.errors.length > 0 || preview.untracked.length > 0) && (
-              <Card className="border-amber-200 bg-amber-50 text-sm">
+              <Card className="border-warn/30 bg-warn-soft text-sm">
                 <p className="font-semibold">Not imported</p>
                 <ul className="mt-1 list-disc pl-5">
                   {preview.untracked.map((u) => <li key={u.name}>{u.name}: {u.rows} {u.rows === 1 ? "row" : "rows"}. CareMatch doesn&apos;t track this yet.</li>)}
@@ -667,8 +662,8 @@ export function RtoChecksImport({ db, update }: { db: Db; update: Update }) {
           </>
         )}
       </div>
-      <Card className="h-fit text-sm text-zinc-600">
-        <p className="font-semibold text-zinc-900">How checks are imported</p>
+      <Card className="h-fit text-sm text-muted">
+        <p className="font-semibold text-ink">How checks are imported</p>
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>First aid, CPR and vaccinations you recorded go straight into the wallet as verified RTO records.</li>
           <li>NDIS screening, police checks, WWCC, AHPRA and visas go to the review queue. Ops confirms each one on the official register, because a clearance can change after you recorded it.</li>
@@ -686,7 +681,7 @@ export function RtoImportTabs({ db, update }: { db: Db; update: Update }) {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2 text-sm">
         {([["students", "Units and placement (VETtrak)"], ["checks", "Checks (in-house system)"]] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setSrc(k)} className={`rounded-full px-3 py-1 ${src === k ? "bg-brand-600 text-white" : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"}`}>{l}</button>
+          <button key={k} onClick={() => setSrc(k)} className={`rounded-full px-3 py-1 ${src === k ? "bg-accent text-on-accent" : "bg-surface text-ink hover:bg-surface"}`}>{l}</button>
         ))}
       </div>
       {src === "students" ? <RtoImport db={db} update={update} /> : <RtoChecksImport db={db} update={update} />}

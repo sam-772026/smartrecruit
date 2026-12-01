@@ -15,7 +15,7 @@ import { uid, type Db, type Worker } from "./store";
 import { Banner, Btn, Card, Pill, Progress, Title } from "./ui";
 
 type Update = (fn: (d: Db) => void) => void;
-const field = "mt-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm";
+const field = "mt-1 rounded-control border border-line-strong bg-raised px-3 py-2 text-sm";
 
 export const settingsOf = (db: Db): Settings => db.upskillSettings?.[0] ?? DEFAULT_SETTINGS;
 
@@ -54,14 +54,14 @@ export function TrainingNudge({ db, w, open }: { db: Db; w: Worker; open: () => 
   const top = up.recs[0];
   return (
     <Card>
-      <div className="flex items-center justify-between"><Title>Training</Title><button className="mb-2 text-xs font-semibold text-brand-700" onClick={open}>All courses →</button></div>
+      <div className="flex items-center justify-between"><Title>Training</Title><button className="mb-2 text-xs font-semibold text-accent-ink" onClick={open}>All courses →</button></div>
       <p className="text-sm">
         <b>{TIER_NAMES[up.tier]}</b> · {up.shifts} shift{up.shifts === 1 ? "" : "s"} in {up.settings.windowDays} days
-        {up.next && <span className="text-zinc-500"> · {up.next.needed} more for {TIER_NAMES[up.next.tier]}</span>}
+        {up.next && <span className="text-muted"> · {up.next.needed} more for {TIER_NAMES[up.next.tier]}</span>}
       </p>
       {top && (
-        <button onClick={open} className="mt-2 flex w-full items-center justify-between gap-2 rounded-lg bg-brand-50 px-3 py-2 text-left text-sm">
-          <span><span className="block text-xs text-brand-700">{top.reason}</span><b>{top.course.title}</b></span>
+        <button onClick={open} className="mt-2 flex w-full items-center justify-between gap-2 rounded-control bg-accent-soft px-3 py-2 text-left text-sm">
+          <span><span className="block text-xs text-accent-ink">{top.reason}</span><b>{top.course.title}</b></span>
           <Pill tone={up.price(top.course).cents === 0 ? "green" : "grey"}>{up.price(top.course).label}</Pill>
         </button>
       )}
@@ -105,16 +105,16 @@ export function WorkerCourses({ db, update, w, openRefresher }: { db: Db; update
     const free = p.cents === 0;
     const sessionType = c.credentialType && RENEWABLE[c.credentialType as CredentialType] ? (c.credentialType as CredentialType) : null;
     return (
-      <Card key={(reason ? "r-" : "") + c.id} className={reason ? "border-brand-100" : ""}>
-        {reason && <p className="mb-1 text-xs font-semibold text-brand-700">{reason}</p>}
+      <Card key={(reason ? "r-" : "") + c.id} className={reason ? "border-accent/30" : ""}>
+        {reason && <p className="mb-1 text-xs font-semibold text-accent-ink">{reason}</p>}
         <div className="flex items-start justify-between gap-2">
-          <div><p className="font-medium">{c.title}</p><p className="text-xs text-zinc-500">{[c.unitCode, c.durationLabel].filter(Boolean).join(" · ")}</p></div>
-          <div className="text-right"><Pill tone={free ? "green" : "grey"}>{p.label}</Pill>{free && p.full > 0 && <p className="mt-0.5 text-[11px] text-zinc-400 line-through">{dollars(p.full)}</p>}</div>
+          <div><p className="font-medium">{c.title}</p><p className="text-xs text-muted">{[c.unitCode, c.durationLabel].filter(Boolean).join(" · ")}</p></div>
+          <div className="text-right"><Pill tone={free ? "green" : "grey"}>{p.label}</Pill>{free && p.full > 0 && <p className="mt-0.5 text-[11px] text-faint line-through">{dollars(p.full)}</p>}</div>
         </div>
-        <p className="mt-1 text-sm text-zinc-600">{c.description}</p>
-        {p.unlock && <p className="mt-1 text-xs text-amber-800">{p.unlock}</p>}
+        <p className="mt-1 text-sm text-muted">{c.description}</p>
+        {p.unlock && <p className="mt-1 text-xs text-warn">{p.unlock}</p>}
         <div className="mt-2">
-          {enrolledIds.has(c.id) ? <span className="text-xs font-semibold text-emerald-700">In my courses ✓</span>
+          {enrolledIds.has(c.id) ? <span className="text-xs font-semibold text-ok">In my courses ✓</span>
             : sessionType ? <Btn className="px-3 py-1.5 text-xs" onClick={() => openRefresher(sessionType)}>Pick a session</Btn>
             : <Btn className="px-3 py-1.5 text-xs" variant={free ? "primary" : "secondary"} onClick={() => enrol(c)}>{free ? "Enrol free" : "Request a place"}</Btn>}
         </div>
@@ -127,18 +127,18 @@ export function WorkerCourses({ db, update, w, openRefresher }: { db: Db; update
       {flash && <Banner tone="green">{flash}</Banner>}
       <Card>
         <div className="flex items-start justify-between gap-2">
-          <div><p className="text-xs uppercase tracking-wide text-zinc-500">Your training perks</p><p className="text-lg font-semibold">{TIER_NAMES[up.tier]}</p></div>
+          <div><p className="text-xs uppercase tracking-wide text-muted">Your training perks</p><p className="text-lg font-semibold">{TIER_NAMES[up.tier]}</p></div>
           <Pill tone={up.tier ? "green" : "grey"}>{up.shifts} shift{up.shifts === 1 ? "" : "s"} in {s.windowDays} days</Pill>
         </div>
-        <p className="mt-1 text-sm text-zinc-600">{perks[up.tier]}</p>
+        <p className="mt-1 text-sm text-muted">{perks[up.tier]}</p>
         {up.next && (
           <>
             <div className="mt-3"><Progress value={up.shifts - thresholds[up.tier]} max={thresholds[up.next.tier] - thresholds[up.tier]} /></div>
-            <p className="mt-2 text-xs text-zinc-500">{up.next.needed} more shift{up.next.needed === 1 ? "" : "s"} to reach <b>{TIER_NAMES[up.next.tier]}</b>: {lcFirst(perks[up.next.tier])}.</p>
+            <p className="mt-2 text-xs text-muted">{up.next.needed} more shift{up.next.needed === 1 ? "" : "s"} to reach <b>{TIER_NAMES[up.next.tier]}</b>: {lcFirst(perks[up.next.tier])}.</p>
           </>
         )}
-        <details className="mt-3 text-xs text-zinc-500">
-          <summary className="cursor-pointer font-medium text-brand-700">How it works</summary>
+        <details className="mt-3 text-xs text-muted">
+          <summary className="cursor-pointer font-medium text-accent-ink">How it works</summary>
           <ul className="mt-2 space-y-1">
             <li>We count shifts you&apos;ve finished in the last {s.windowDays} days, so it goes up and down as you work.</li>
             <li>{s.tier1Shifts}+ shifts: {lcFirst(perks[1])}.</li>
@@ -152,11 +152,11 @@ export function WorkerCourses({ db, update, w, openRefresher }: { db: Db; update
       {up.enrolments.length > 0 && (
         <Card>
           <Title>My courses</Title>
-          <ul className="divide-y divide-black/5">
+          <ul className="divide-y divide-line">
             {up.enrolments.map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <div><p className="font-medium">{title(e.courseId)}</p><Pill tone={STATUS[e.status].tone}>{STATUS[e.status].label}</Pill></div>
-                {e.status !== "COMPLETED" && <button className="text-xs text-zinc-500 underline" onClick={() => cancel(e.id)}>Cancel</button>}
+                {e.status !== "COMPLETED" && <button className="text-xs text-muted underline" onClick={() => cancel(e.id)}>Cancel</button>}
               </li>
             ))}
           </ul>
@@ -212,14 +212,14 @@ export function RtoCourses({ db, update }: { db: Db; update: Update }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <Title>Free training for active workers</Title>
-          <p className="mb-3 text-sm text-zinc-600">A worker is active when they finish shifts through CareMatch. The more shifts in the window, the more training is free.</p>
+          <p className="mb-3 text-sm text-muted">A worker is active when they finish shifts through CareMatch. The more shifts in the window, the more training is free.</p>
           <div className="space-y-3 text-sm">
             <label className="flex items-center gap-2">Count completed shifts in the last {num("windowDays")} days</label>
             <label className="flex items-center gap-2">{num("tier1Shifts")}<span>+ shifts · {TIER_NAMES[1]}: {lcFirst(perks[1])}</span></label>
             <label className="flex items-center gap-2">{num("tier2Shifts")}<span>+ shifts · {TIER_NAMES[2]}: {lcFirst(perks[2])}</span></label>
             <label className="flex items-center gap-2">{num("tier3Shifts")}<span>+ shifts · {TIER_NAMES[3]}: free refreshers and CPD, plus a discount on accredited units</span></label>
             <label className="flex items-center gap-2">Accredited discount for {TIER_NAMES[3]} {num("tier3DiscountPct")} %</label>
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Check the accredited discount against your fee and marketing policies before using it. The Standards for RTOs limit inducements to enrol in accredited training. Set it to 0% to turn it off.</p>
+            <p className="rounded-control bg-warn-soft px-3 py-2 text-xs text-warn">Check the accredited discount against your fee and marketing policies before using it. The Standards for RTOs limit inducements to enrol in accredited training. Set it to 0% to turn it off.</p>
             <Btn onClick={save}>Save thresholds</Btn>
           </div>
         </Card>
@@ -229,25 +229,25 @@ export function RtoCourses({ db, update }: { db: Db; update: Update }) {
             {[3, 2, 1, 0].map((t) => (
               <li key={t}>
                 <div className="flex items-center justify-between"><b>{TIER_NAMES[t]}</b><Pill tone={t ? "green" : "grey"}>{byTier[t].length}</Pill></div>
-                <p className="text-xs text-zinc-500">{byTier[t].map((w) => `${w.name} (${count(w.id)})`).join(", ") || "Nobody"}</p>
+                <p className="text-xs text-muted">{byTier[t].map((w) => `${w.name} (${count(w.id)})`).join(", ") || "Nobody"}</p>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-zinc-400">Job-ready, active and employed students. Numbers in brackets are completed shifts in the last {s.windowDays} days.</p>
+          <p className="mt-3 text-xs text-faint">Job-ready, active and employed students. Numbers in brackets are completed shifts in the last {s.windowDays} days.</p>
         </Card>
       </div>
 
       <Card className="p-0">
-        <div className="border-b border-black/5 px-4 py-3"><h2 className="font-semibold">Paid place requests</h2><p className="text-xs text-zinc-500">Nothing is charged in the app. Call the student, take payment your usual way, then confirm the place.</p></div>
+        <div className="border-b border-line px-4 py-3"><h2 className="font-semibold">Paid place requests</h2><p className="text-xs text-muted">Nothing is charged in the app. Call the student, take payment your usual way, then confirm the place.</p></div>
         <table className="w-full text-sm"><tbody>
-          {requests.length === 0 && <tr><td className="px-4 py-3 text-zinc-500">No requests waiting.</td></tr>}
+          {requests.length === 0 && <tr><td className="px-4 py-3 text-muted">No requests waiting.</td></tr>}
           {requests.map((r) => {
             const c = course(r.courseId);
             return (
-              <tr key={r.id} className="border-t border-black/5">
+              <tr key={r.id} className="border-t border-line">
                 <td className="px-4 py-2 font-medium">{worker(r.workerId).name}</td>
-                <td className="px-4 py-2">{c.title}<span className="block text-xs text-zinc-500">{[c.unitCode, `requested ${fmtDay(r.createdAt)}`].filter(Boolean).join(" · ")}</span></td>
-                <td className="px-4 py-2">{dollars(r.priceCents)}{r.priceCents < c.priceCents && <span className="block text-xs text-zinc-500">{TIER_NAMES[r.tier]} price</span>}</td>
+                <td className="px-4 py-2">{c.title}<span className="block text-xs text-muted">{[c.unitCode, `requested ${fmtDay(r.createdAt)}`].filter(Boolean).join(" · ")}</span></td>
+                <td className="px-4 py-2">{dollars(r.priceCents)}{r.priceCents < c.priceCents && <span className="block text-xs text-muted">{TIER_NAMES[r.tier]} price</span>}</td>
                 <td className="px-4 py-2"><div className="flex gap-2"><Btn className="px-2 py-1 text-xs" onClick={() => decide(r.id, true)}>Paid, enrol</Btn><Btn variant="secondary" className="px-2 py-1 text-xs" onClick={() => decide(r.id, false)}>Decline</Btn></div></td>
               </tr>
             );
@@ -256,20 +256,20 @@ export function RtoCourses({ db, update }: { db: Db; update: Update }) {
       </Card>
 
       <Card className="p-0">
-        <div className="border-b border-black/5 px-4 py-3"><h2 className="font-semibold">Course catalogue</h2><p className="text-xs text-zinc-500">Prices are full prices. Workers see what they&apos;d pay at their tier. Hidden courses aren&apos;t shown to workers.</p></div>
+        <div className="border-b border-line px-4 py-3"><h2 className="font-semibold">Course catalogue</h2><p className="text-xs text-muted">Prices are full prices. Workers see what they&apos;d pay at their tier. Hidden courses aren&apos;t shown to workers.</p></div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase text-zinc-500"><tr><th className="px-4 py-2">Course</th><th className="px-4 py-2">Type</th><th className="px-4 py-2">Full price</th><th className="px-4 py-2">Free from</th><th className="px-4 py-2">Builds</th><th className="px-4 py-2">Places</th><th className="px-4 py-2"></th></tr></thead>
+            <thead className="text-left text-xs uppercase text-muted"><tr><th className="px-4 py-2">Course</th><th className="px-4 py-2">Type</th><th className="px-4 py-2">Full price</th><th className="px-4 py-2">Free from</th><th className="px-4 py-2">Builds</th><th className="px-4 py-2">Places</th><th className="px-4 py-2"></th></tr></thead>
             <tbody>
               {db.courses.map((c) => (
-                <tr key={c.id} className={`border-t border-black/5 ${c.active ? "" : "text-zinc-400"}`}>
-                  <td className="px-4 py-2 font-medium">{c.title}<span className="block text-xs font-normal text-zinc-500">{[c.unitCode, c.durationLabel].filter(Boolean).join(" · ")}</span></td>
+                <tr key={c.id} className={`border-t border-line ${c.active ? "" : "text-faint"}`}>
+                  <td className="px-4 py-2 font-medium">{c.title}<span className="block text-xs font-normal text-muted">{[c.unitCode, c.durationLabel].filter(Boolean).join(" · ")}</span></td>
                   <td className="px-4 py-2">{KIND[c.kind]}</td>
                   <td className="px-4 py-2">{dollars(c.priceCents)}</td>
                   <td className="px-4 py-2 text-xs">{c.kind === "REFRESHER" ? `${TIER_NAMES[1]} (${s.tier1Shifts}+ shifts)` : c.kind === "CPD" ? `${TIER_NAMES[2]} (${s.tier2Shifts}+ shifts)` : s.tier3DiscountPct ? `${s.tier3DiscountPct}% off at ${s.tier3Shifts}+` : "Never"}</td>
                   <td className="px-4 py-2 text-xs">{c.credentialType ? `Renews ${CREDENTIAL_LABELS[c.credentialType as CredentialType]}` : c.skill ? SKILL_LABELS[c.skill] : "—"}</td>
                   <td className="px-4 py-2">{db.courseEnrolments.filter((e) => e.courseId === c.id && e.status !== "CANCELLED").length}</td>
-                  <td className="px-4 py-2"><button className="text-xs text-brand-700 underline" onClick={() => update((d) => { const x = d.courses.find((y) => y.id === c.id)!; x.active = !x.active; })}>{c.active ? "Hide" : "Show"}</button></td>
+                  <td className="px-4 py-2"><button className="text-xs text-accent-ink underline" onClick={() => update((d) => { const x = d.courses.find((y) => y.id === c.id)!; x.active = !x.active; })}>{c.active ? "Hide" : "Show"}</button></td>
                 </tr>
               ))}
             </tbody>

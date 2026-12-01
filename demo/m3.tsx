@@ -13,7 +13,7 @@ import { uid, type Db, type Reference, type Worker } from "./store";
 import { Banner, Btn, Card, Pill, Title } from "./ui";
 
 type Update = (fn: (d: Db) => void) => void;
-const field = "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm";
+const field = "mt-1 w-full rounded-control border border-line-strong bg-raised px-3 py-2 text-sm";
 const notify = (d: Db, workerId: string, kind: string, title: string, body: string) =>
   d.notifications.push({ id: uid(), workerId, kind, title, body, dedupeKey: null, createdAt: new Date(), readAt: null });
 
@@ -44,16 +44,16 @@ export function WorkerAlerts({ db, update, w }: { db: Db; update: Update; w: Wor
   const unread = items.filter((n) => !n.readAt).length;
   return (
     <>
-      {items.length === 0 && <Card><p className="text-sm text-zinc-600">Nothing yet. We&apos;ll tell you here before anything in your wallet expires.</p></Card>}
+      {items.length === 0 && <Card><p className="text-sm text-muted">Nothing yet. We&apos;ll tell you here before anything in your wallet expires.</p></Card>}
       {items.map((n) => (
         <Card key={n.id} className={`p-3 text-sm ${n.readAt ? "" : "border-l-4 border-l-brand-500"}`}>
           <p className="font-semibold">{n.title}</p>
-          <p className="text-zinc-600">{n.body}</p>
-          <p className="mt-1 text-xs text-zinc-400">{fmtDay(n.createdAt)}</p>
+          <p className="text-muted">{n.body}</p>
+          <p className="mt-1 text-xs text-faint">{fmtDay(n.createdAt)}</p>
         </Card>
       ))}
       {unread > 0 && <Btn variant="secondary" className="w-full" onClick={() => update((d) => d.notifications.forEach((n) => { if (n.workerId === w.id && !n.readAt) n.readAt = new Date(); }))}>Mark all as read</Btn>}
-      <p className="text-xs text-zinc-500">Text message alerts come with the SMS provider. For now alerts show here and on the home screen.</p>
+      <p className="text-xs text-muted">Text message alerts come with the SMS provider. For now alerts show here and on the home screen.</p>
     </>
   );
 }
@@ -82,14 +82,14 @@ export function RefresherFlow({ db, update, w, type }: { db: Db; update: Update;
       {msg && <Banner tone={msg.tone}>{msg.text}</Banner>}
       <Card className="text-sm">
         <p className="font-semibold">{course.course}</p>
-        <p className="text-zinc-600">Run by your RTO at the campus. Renews your {CREDENTIAL_LABELS[type]} for {course.months / 12} year{course.months > 12 ? "s" : ""}.</p>
-        {cred?.expiresAt && <p className="mt-1 text-zinc-600">Your current one expires {fmtDay(cred.expiresAt)}.</p>}
+        <p className="text-muted">Run by your RTO at the campus. Renews your {CREDENTIAL_LABELS[type]} for {course.months / 12} year{course.months > 12 ? "s" : ""}.</p>
+        {cred?.expiresAt && <p className="mt-1 text-muted">Your current one expires {fmtDay(cred.expiresAt)}.</p>}
       </Card>
       {current && (
-        <Card className="ring-2 ring-brand-500">
+        <Card className="ring-2 ring-accent">
           <Title>Your booking</Title>
           <p className="text-sm font-semibold">{fmtShift(current.s.startsAt, current.s.endsAt)}</p>
-          <p className="text-sm text-zinc-600">{current.s.location}</p>
+          <p className="text-sm text-muted">{current.s.location}</p>
           <Btn variant="secondary" className="mt-3" onClick={() => { update((d) => { d.refresherBookings.find((b) => b.id === current.b.id)!.status = "CANCELLED"; }); setMsg(null); }}>Cancel booking</Btn>
         </Card>
       )}
@@ -102,7 +102,7 @@ export function RefresherFlow({ db, update, w, type }: { db: Db; update: Update;
           <Card key={s.id} className="flex items-center justify-between gap-3 p-3">
             <div className="text-sm">
               <p className="font-medium">{fmtShift(s.startsAt, s.endsAt)}</p>
-              <p className="text-xs text-zinc-500">{left > 0 ? `${left} of ${s.capacity} places left` : "Full"}{late ? " · after your expiry date" : ""}</p>
+              <p className="text-xs text-muted">{left > 0 ? `${left} of ${s.capacity} places left` : "Full"}{late ? " · after your expiry date" : ""}</p>
             </div>
             {mine ? <Pill tone="green">Booked</Pill> : <Btn className="px-3 py-1.5" disabled={!!current} onClick={() => book(s.id)}>Book</Btn>}
           </Card>
@@ -121,21 +121,21 @@ export function ProfileEdit({ update, w }: { update: Update; w: Worker }) {
   return (
     <>
       {saved && <Banner tone="green">Saved.</Banner>}
-      <Card className="text-sm text-zinc-600">Optional. Facilities whose residents speak your languages, or need these practices, will see you a little higher in their list. Leaving this blank never stops you being offered a shift.</Card>
+      <Card className="text-sm text-muted">Optional. Facilities whose residents speak your languages, or need these practices, will see you a little higher in their list. Leaving this blank never stops you being offered a shift.</Card>
       <Card>
         <Title>Languages you speak well, besides English</Title>
         <div className="grid grid-cols-2 gap-2 text-sm">
-          {LANGUAGES.map((l) => <label key={l} className="flex items-center gap-2"><input type="checkbox" checked={langs.includes(l)} onChange={() => toggle(langs, setLangs, l)} className="size-4 accent-brand-600" />{l}</label>)}
+          {LANGUAGES.map((l) => <label key={l} className="flex items-center gap-2"><input type="checkbox" checked={langs.includes(l)} onChange={() => toggle(langs, setLangs, l)} className="size-4 accent-accent" />{l}</label>)}
         </div>
       </Card>
       <Card>
         <Title>Practices you know well</Title>
-        <p className="mb-2 text-xs text-zinc-500">This is about what you know, from life, work or training. It isn&apos;t a question about your own background.</p>
+        <p className="mb-2 text-xs text-muted">This is about what you know, from life, work or training. It isn&apos;t a question about your own background.</p>
         <div className="space-y-2 text-sm">
           {Object.entries(CULTURE_TAGS).map(([k, l]) => (
             <label key={k} className="flex items-start gap-2">
-              <input type="checkbox" checked={culture.includes(k)} onChange={() => toggle(culture, setCulture, k)} className="mt-0.5 size-4 accent-brand-600" />
-              <span>{l}{fromUnits.has(k) && <span className="block text-xs text-emerald-700">Already counted from your completed unit</span>}</span>
+              <input type="checkbox" checked={culture.includes(k)} onChange={() => toggle(culture, setCulture, k)} className="mt-0.5 size-4 accent-accent" />
+              <span>{l}{fromUnits.has(k) && <span className="block text-xs text-ok">Already counted from your completed unit</span>}</span>
             </label>
           ))}
         </div>
@@ -175,11 +175,11 @@ export function ReferenceRequest({ db, update, w }: { db: Db; update: Update; w:
           <Title>Your references</Title>
           {mine.map((r) => { const [label, tone] = STATE_W[linkState(r, now)]; return (
             <Card key={r.id} className="flex items-center justify-between gap-3 p-3 text-sm">
-              <div><p className="font-medium">{r.facilityName}</p><p className="text-xs text-zinc-500">{r.supervisorName} · {r.placementHours} h</p></div>
+              <div><p className="font-medium">{r.facilityName}</p><p className="text-xs text-muted">{r.supervisorName} · {r.placementHours} h</p></div>
               <Pill tone={tone}>{label}</Pill>
             </Card>
           ); })}
-          <p className="text-xs text-zinc-500">References are confidential between your supervisor, the RTO and facilities you&apos;re matched with.</p>
+          <p className="text-xs text-muted">References are confidential between your supervisor, the RTO and facilities you&apos;re matched with.</p>
         </>
       )}
       <Title>Ask your placement supervisor</Title>
@@ -194,7 +194,7 @@ export function ReferenceRequest({ db, update, w }: { db: Db; update: Update; w:
         <input className={field} placeholder="Supervisor's name" value={f.supervisorName} onChange={(e) => setF({ ...f, supervisorName: e.target.value })} />
         <input className={field} type="email" placeholder="Supervisor's work email" value={f.supervisorEmail} onChange={(e) => setF({ ...f, supervisorEmail: e.target.value })} />
         <label className="block">Placement hours<input className={field} type="number" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} /></label>
-        <label className="flex items-start gap-2"><input type="checkbox" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} className="mt-0.5 size-4 accent-brand-600" /><span>I agree that my supervisor&apos;s reference can be shown to facilities I&apos;m matched with.</span></label>
+        <label className="flex items-start gap-2"><input type="checkbox" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} className="mt-0.5 size-4 accent-accent" /><span>I agree that my supervisor&apos;s reference can be shown to facilities I&apos;m matched with.</span></label>
         <Btn className="w-full py-3" onClick={submit}>Send request</Btn>
       </Card>
     </>
@@ -212,17 +212,17 @@ export function FacilityResidents({ db, update, facilityId }: { db: Db; update: 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       {saved && <Banner tone="green">Saved. Shortlists now take this into account.</Banner>}
-      <Card className="text-sm text-zinc-600">Tell us about the people you care for. Workers who speak their languages or know their customs move up your shortlists. This only ever adds to a worker&apos;s score; nobody is left out because of it.</Card>
+      <Card className="text-sm text-muted">Tell us about the people you care for. Workers who speak their languages or know their customs move up your shortlists. This only ever adds to a worker&apos;s score; nobody is left out because of it.</Card>
       <Card>
         <Title>Languages many of your residents or clients speak</Title>
         <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          {LANGUAGES.map((l) => <label key={l} className="flex items-center gap-2"><input type="checkbox" checked={f.residentLanguages.includes(l)} onChange={() => toggle("residentLanguages", l)} className="size-4 accent-brand-600" />{l}</label>)}
+          {LANGUAGES.map((l) => <label key={l} className="flex items-center gap-2"><input type="checkbox" checked={f.residentLanguages.includes(l)} onChange={() => toggle("residentLanguages", l)} className="size-4 accent-accent" />{l}</label>)}
         </div>
       </Card>
       <Card>
         <Title>Cultural and faith practices they often need</Title>
         <div className="grid gap-2 text-sm sm:grid-cols-2">
-          {Object.entries(CULTURE_TAGS).map(([k, l]) => <label key={k} className="flex items-start gap-2"><input type="checkbox" checked={f.culturalNeeds.includes(k)} onChange={() => toggle("culturalNeeds", k)} className="mt-0.5 size-4 accent-brand-600" />{l}</label>)}
+          {Object.entries(CULTURE_TAGS).map(([k, l]) => <label key={k} className="flex items-start gap-2"><input type="checkbox" checked={f.culturalNeeds.includes(k)} onChange={() => toggle("culturalNeeds", k)} className="mt-0.5 size-4 accent-accent" />{l}</label>)}
         </div>
       </Card>
     </div>
@@ -232,10 +232,10 @@ export function FacilityResidents({ db, update, facilityId }: { db: Db; update: 
 export function ReferenceBlock({ r }: { r: Reference }) {
   return (
     <div className="mt-2">
-      <p className="text-xs font-semibold text-zinc-500">Placement reference · {r.supervisorName}, {r.supervisorRole} at {r.facilityName} ({r.placementHours} h)</p>
+      <p className="text-xs font-semibold text-muted">Placement reference · {r.supervisorName}, {r.supervisorRole} at {r.facilityName} ({r.placementHours} h)</p>
       <p className="font-medium">{r.wouldRehire ? REHIRE_LABELS[r.wouldRehire] : ""}</p>
-      <p className="flex flex-wrap gap-x-3 text-xs text-zinc-600">{(Object.keys(RATING_LABELS) as RatingKey[]).map((k) => <span key={k}>{RATING_LABELS[k]}: <b>{SCALE[r[k] ?? 0]}</b></span>)}</p>
-      {r.comment && <p className="mt-1 text-xs italic text-zinc-600">&ldquo;{r.comment}&rdquo;</p>}
+      <p className="flex flex-wrap gap-x-3 text-xs text-muted">{(Object.keys(RATING_LABELS) as RatingKey[]).map((k) => <span key={k}>{RATING_LABELS[k]}: <b>{SCALE[r[k] ?? 0]}</b></span>)}</p>
+      {r.comment && <p className="mt-1 text-xs italic text-muted">&ldquo;{r.comment}&rdquo;</p>}
     </div>
   );
 }
@@ -245,8 +245,8 @@ export function BadgeBlock({ w }: { w: Worker }) {
   if (!active.length) return null;
   return (
     <div className="mt-2">
-      <p className="text-xs font-semibold text-zinc-500">Skills signed off by trainers</p>
-      {active.map((b) => <p key={b.id} className="text-xs text-zinc-600"><b>{b.label}</b> · {b.trainerName}{b.evidence ? `: ${b.evidence}` : ""}</p>)}
+      <p className="text-xs font-semibold text-muted">Skills signed off by trainers</p>
+      {active.map((b) => <p key={b.id} className="text-xs text-muted"><b>{b.label}</b> · {b.trainerName}{b.evidence ? `: ${b.evidence}` : ""}</p>)}
     </div>
   );
 }
@@ -264,7 +264,7 @@ export function SupervisorForm({ db, update, refId, done }: { db: Db; update: Up
       <main className="mx-auto max-w-lg space-y-4 p-4 py-8">
         <Card>
           <h1 className="text-lg font-semibold">{sent === "sent" ? "Thank you" : sent === "declined" ? "Thanks for letting us know" : "This link no longer works"}</h1>
-          <p className="mt-1 text-sm text-zinc-600">{sent === "sent" ? "Your reference has been sent to the RTO." : sent === "declined" ? "We've told the RTO you can't give a reference." : "It may have been used already or expired."}</p>
+          <p className="mt-1 text-sm text-muted">{sent === "sent" ? "Your reference has been sent to the RTO." : sent === "declined" ? "We've told the RTO you can't give a reference." : "It may have been used already or expired."}</p>
         </Card>
         <Btn onClick={done}>Back to the RTO console</Btn>
       </main>
@@ -283,15 +283,15 @@ export function SupervisorForm({ db, update, refId, done }: { db: Db; update: Up
     setSent("sent");
   };
   const choice = (name: string, v: string, label: string) => (
-    <button type="button" onClick={() => setA({ ...a, [name]: v })} className={`rounded-lg border px-1 py-2 text-xs ${a[name] === v ? "border-brand-600 bg-brand-50 font-semibold" : "border-zinc-300 bg-white"}`}>{label}</button>
+    <button type="button" onClick={() => setA({ ...a, [name]: v })} className={`rounded-control border px-1 py-2 text-xs ${a[name] === v ? "border-accent bg-accent-soft font-semibold" : "border-line-strong bg-raised"}`}>{label}</button>
   );
   return (
     <main className="mx-auto max-w-lg space-y-4 p-4 py-8">
       <Banner tone="amber">Demo: this is what the supervisor sees when they open the emailed link on their phone. No login needed.</Banner>
       <Card>
-        <p className="text-xs font-semibold uppercase text-brand-600">Placement reference</p>
+        <p className="text-xs font-semibold uppercase text-accent-ink">Placement reference</p>
         <h1 className="text-lg font-semibold">{w.name}</h1>
-        <p className="text-sm text-zinc-600">{r.placementHours} hour placement at {r.facilityName}. Requested from {r.supervisorName}. About 2 minutes.</p>
+        <p className="text-sm text-muted">{r.placementHours} hour placement at {r.facilityName}. Requested from {r.supervisorName}. About 2 minutes.</p>
       </Card>
       {err && <Banner tone="red">{err}</Banner>}
       <Card className="space-y-4">
@@ -301,10 +301,10 @@ export function SupervisorForm({ db, update, refId, done }: { db: Db; update: Up
         <div><p className="text-sm font-medium">Would you hire {first} if you had a vacancy?</p><div className="mt-1 grid grid-cols-3 gap-1">{choice("wouldRehire", "YES", "Yes")}{choice("wouldRehire", "UNSURE", "Not sure")}{choice("wouldRehire", "NO", "No")}</div></div>
         <label className="block text-sm font-medium">Anything a future employer should know? (optional)<textarea rows={3} className={field} value={a.comment ?? ""} onChange={(e) => setA({ ...a, comment: e.target.value })} /></label>
         <label className="block text-sm font-medium">Your role<input className={field} placeholder="e.g. Clinical nurse educator" value={a.role ?? ""} onChange={(e) => setA({ ...a, role: e.target.value })} /></label>
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={a.confirm === "on"} onChange={(e) => setA({ ...a, confirm: e.target.checked ? "on" : "" })} className="mt-0.5 size-4 accent-brand-600" /><span>I supervised {first} on this placement. {first} has agreed this reference is shared with facilities they&apos;re matched with.</span></label>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={a.confirm === "on"} onChange={(e) => setA({ ...a, confirm: e.target.checked ? "on" : "" })} className="mt-0.5 size-4 accent-accent" /><span>I supervised {first} on this placement. {first} has agreed this reference is shared with facilities they&apos;re matched with.</span></label>
         <Btn className="w-full py-3" onClick={submit}>Send reference</Btn>
       </Card>
-      <p className="text-center"><button className="text-xs text-zinc-500 underline" onClick={() => { update((d) => { d.references.find((y) => y.id === refId)!.status = "DECLINED"; }); setSent("declined"); }}>I can&apos;t give a reference for this student</button></p>
+      <p className="text-center"><button className="text-xs text-muted underline" onClick={() => { update((d) => { d.references.find((y) => y.id === refId)!.status = "DECLINED"; }); setSent("declined"); }}>I can&apos;t give a reference for this student</button></p>
     </main>
   );
 }
@@ -346,25 +346,25 @@ export function RtoBadges({ db, update }: { db: Db; update: Update }) {
             <label className="block">Skill<select id="badge-skill" className={field} value={f.skill} onChange={(e) => setF({ ...f, skill: e.target.value })}><option value="">Choose…</option>{Object.entries(SKILL_LABELS).map(([k, l]) => <option key={k} value={k}>{l}{unitForSkill(k) ? ` (${unitForSkill(k)})` : ""}</option>)}</select></label>
             <label className="block">Trainer<input id="badge-trainer" className={field} placeholder="Your full name" value={f.trainer} onChange={(e) => setF({ ...f, trainer: e.target.value })} /></label>
             <label className="block">How you assessed it<textarea id="badge-evidence" rows={3} className={field} placeholder="e.g. Observed a two-person hoist transfer in the simulation lab." value={f.evidence} onChange={(e) => setF({ ...f, evidence: e.target.value })} /></label>
-            <label className="flex items-start gap-2"><input type="checkbox" checked={f.observed} onChange={(e) => setF({ ...f, observed: e.target.checked })} className="mt-0.5 size-4 accent-brand-600" /><span>I watched this student perform the skill safely and to the standard of the unit.</span></label>
+            <label className="flex items-start gap-2"><input type="checkbox" checked={f.observed} onChange={(e) => setF({ ...f, observed: e.target.checked })} className="mt-0.5 size-4 accent-accent" /><span>I watched this student perform the skill safely and to the standard of the unit.</span></label>
             <Btn className="w-full" onClick={award}>Award badge</Btn>
-            <p className="text-xs text-zinc-500">Badges count fully in matching. A completed unit on its own counts most of the way. Needs at least {MIN_EVIDENCE_CHARS} characters of evidence.</p>
+            <p className="text-xs text-muted">Badges count fully in matching. A completed unit on its own counts most of the way. Needs at least {MIN_EVIDENCE_CHARS} characters of evidence.</p>
           </div>
         </Card>
       </div>
       <Card className="p-0 lg:col-span-3">
-        <div className="border-b border-black/5 px-4 py-3"><h2 className="font-semibold">Badges ({all.filter((x) => !x.b.revokedAt).length} in use)</h2></div>
-        <ul className="divide-y divide-black/5">
+        <div className="border-b border-line px-4 py-3"><h2 className="font-semibold">Badges ({all.filter((x) => !x.b.revokedAt).length} in use)</h2></div>
+        <ul className="divide-y divide-line">
           {all.map(({ w, b }) => (
             <li key={b.id} className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-sm ${b.revokedAt ? "opacity-60" : ""}`}>
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{w.name} · {b.label}</p>
-                <p className="text-xs text-zinc-500">{b.trainerName}, {fmtDay(b.verifiedAt)}{b.unitCode ? ` · ${b.unitCode}` : ""}</p>
-                {b.evidence && <p className="text-xs text-zinc-600">{b.evidence}</p>}
+                <p className="text-xs text-muted">{b.trainerName}, {fmtDay(b.verifiedAt)}{b.unitCode ? ` · ${b.unitCode}` : ""}</p>
+                {b.evidence && <p className="text-xs text-muted">{b.evidence}</p>}
               </div>
               {b.revokedAt ? <Pill>Withdrawn: {b.revokedReason}</Pill> : withdrawing?.bid === b.id ? (
                 <span className="flex gap-1">
-                  <input autoFocus placeholder="Reason" value={withdrawing.reason} onChange={(e) => setWithdrawing({ bid: b.id, reason: e.target.value })} className="rounded border border-zinc-300 px-2 py-1 text-xs" />
+                  <input autoFocus placeholder="Reason" value={withdrawing.reason} onChange={(e) => setWithdrawing({ bid: b.id, reason: e.target.value })} className="rounded border border-line-strong px-2 py-1 text-xs" />
                   <Btn variant="secondary" className="px-2 py-1 text-xs" onClick={() => withdraw(w.id)}>Withdraw</Btn>
                 </span>
               ) : <Btn variant="ghost" className="px-2 py-1 text-xs" onClick={() => setWithdrawing({ bid: b.id, reason: "" })}>Withdraw</Btn>}
@@ -389,17 +389,17 @@ export function RtoReferences({ db, update, openSupervisor }: { db: Db; update: 
   });
   return (
     <Card className="p-0">
-      <div className="border-b border-black/5 px-4 py-3">
+      <div className="border-b border-line px-4 py-3">
         <h2 className="font-semibold">Placement references</h2>
-        <p className="text-xs text-zinc-500">Students ask from the app; you check the supervisor&apos;s details and issue the link, so a student can never fill in their own. Links work once and expire after {REFERENCE_LINK_DAYS} days. In the real app you copy the link into an email (automatic emails come in milestone 5); here you can open the supervisor&apos;s form directly.</p>
+        <p className="text-xs text-muted">Students ask from the app; you check the supervisor&apos;s details and issue the link, so a student can never fill in their own. Links work once and expire after {REFERENCE_LINK_DAYS} days. In the real app you copy the link into an email (automatic emails come in milestone 5); here you can open the supervisor&apos;s form directly.</p>
       </div>
-      <ul className="divide-y divide-black/5">
+      <ul className="divide-y divide-line">
         {rows.map(({ r, state, w }) => (
           <li key={r.id} className="px-4 py-3 text-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-medium">{w.name} <span className="text-zinc-500">· {r.facilityName}</span></p>
-                <p className="text-xs text-zinc-500">{r.supervisorName} ({r.supervisorEmail}) · {r.placementHours} h · asked by {r.requestedBy.startsWith("worker") ? "student" : "RTO"}</p>
+                <p className="font-medium">{w.name} <span className="text-muted">· {r.facilityName}</span></p>
+                <p className="text-xs text-muted">{r.supervisorName} ({r.supervisorEmail}) · {r.placementHours} h · asked by {r.requestedBy.startsWith("worker") ? "student" : "RTO"}</p>
               </div>
               <div className="flex items-center gap-2">
                 <Pill tone={TONE_R[state]}>{LABEL_R[state]}</Pill>
@@ -407,7 +407,7 @@ export function RtoReferences({ db, update, openSupervisor }: { db: Db; update: 
                 {state === "open" && <Btn variant="secondary" className="px-2 py-1 text-xs" onClick={() => openSupervisor(r.id)}>Open as supervisor</Btn>}
               </div>
             </div>
-            {r.status === "SUBMITTED" && <div className="mt-2 rounded-lg bg-zinc-50 p-2"><ReferenceBlock r={r} /></div>}
+            {r.status === "SUBMITTED" && <div className="mt-2 rounded-control bg-surface p-2"><ReferenceBlock r={r} /></div>}
           </li>
         ))}
       </ul>
@@ -441,28 +441,28 @@ export function RtoRefreshers({ db, update }: { db: Db; update: Update }) {
     <div className="space-y-6">
       {msg && <Banner tone="green">{msg}</Banner>}
       <Card className="p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/5 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
           <div>
             <h2 className="font-semibold">Expiring in the next 60 days</h2>
-            <p className="text-xs text-zinc-500">Reminders go out automatically at 60, 30 and 7 days and on the day it lapses. They pause once a refresher is booked.</p>
+            <p className="text-xs text-muted">Reminders go out automatically at 60, 30 and 7 days and on the day it lapses. They pause once a refresher is booked.</p>
           </div>
           <Btn variant="secondary" onClick={() => { const n = runSweep(structuredClone(db)); update((d) => { runSweep(d); }); setMsg(`Reminder sweep done: ${n} new alert${n === 1 ? "" : "s"} sent.`); }}>Run reminders now</Btn>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase text-zinc-500"><tr><th className="px-4 py-2">Student</th><th className="px-4 py-2">Credential</th><th className="px-4 py-2">Expires</th><th className="px-4 py-2">Reminder</th><th className="px-4 py-2">Refresher</th></tr></thead>
+            <thead className="text-left text-xs uppercase text-muted"><tr><th className="px-4 py-2">Student</th><th className="px-4 py-2">Credential</th><th className="px-4 py-2">Expires</th><th className="px-4 py-2">Reminder</th><th className="px-4 py-2">Refresher</th></tr></thead>
             <tbody>
-              {expiring.length === 0 && <tr><td colSpan={5} className="px-4 py-3 text-zinc-500">Nothing expiring soon.</td></tr>}
+              {expiring.length === 0 && <tr><td colSpan={5} className="px-4 py-3 text-muted">Nothing expiring soon.</td></tr>}
               {expiring.map(({ w, c, booked }) => {
                 const d = daysUntil(c.expiresAt!, now);
                 const stage = alertStage(c.expiresAt!, now);
                 return (
-                  <tr key={c.id} className="border-t border-black/5">
+                  <tr key={c.id} className="border-t border-line">
                     <td className="px-4 py-2 font-medium">{w.name}</td>
                     <td className="px-4 py-2">{CREDENTIAL_LABELS[c.type]}</td>
                     <td className="px-4 py-2"><Pill tone={d < 0 ? "red" : d <= 30 ? "amber" : "grey"}>{d < 0 ? `Lapsed ${-d}d ago` : `In ${d} days`}</Pill></td>
-                    <td className="px-4 py-2 text-xs text-zinc-500">{stage !== null && sent.has(`expiry:${c.id}:${stage}`) ? (stage === 0 ? "Expiry notice sent" : `${stage}-day reminder sent`) : booked ? "Paused, booked" : "Due on next run"}</td>
-                    <td className="px-4 py-2 text-xs">{booked ? <Pill tone="green">Booked {fmtDay(booked.s.startsAt)}</Pill> : RENEWABLE[c.type] ? <span className="text-amber-800">Not booked</span> : <span className="text-zinc-400">Renewed outside the RTO</span>}</td>
+                    <td className="px-4 py-2 text-xs text-muted">{stage !== null && sent.has(`expiry:${c.id}:${stage}`) ? (stage === 0 ? "Expiry notice sent" : `${stage}-day reminder sent`) : booked ? "Paused, booked" : "Due on next run"}</td>
+                    <td className="px-4 py-2 text-xs">{booked ? <Pill tone="green">Booked {fmtDay(booked.s.startsAt)}</Pill> : RENEWABLE[c.type] ? <span className="text-warn">Not booked</span> : <span className="text-faint">Renewed outside the RTO</span>}</td>
                   </tr>
                 );
               })}
@@ -477,17 +477,17 @@ export function RtoRefreshers({ db, update }: { db: Db; update: Update }) {
           return (
             <Card key={s.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><p className="font-semibold">{RENEWABLE[s.credentialType]?.course}</p><p className="text-sm text-zinc-600">{fmtShift(s.startsAt, s.endsAt)} · {s.location}</p></div>
+                <div><p className="font-semibold">{RENEWABLE[s.credentialType]?.course}</p><p className="text-sm text-muted">{fmtShift(s.startsAt, s.endsAt)} · {s.location}</p></div>
                 <Pill>{bs.length} of {s.capacity} places</Pill>
               </div>
               {bs.length > 0 && (
-                <ul className="mt-2 divide-y divide-black/5 text-sm">
+                <ul className="mt-2 divide-y divide-line text-sm">
                   {bs.map((b) => (
                     <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                       <span>{db.workers.find((w) => w.id === b.workerId)!.name}</span>
                       {b.status === "BOOKED" ? (
                         <span className="flex items-center gap-1">
-                          <span className="text-xs text-zinc-400">Demo: mark now</span>
+                          <span className="text-xs text-faint">Demo: mark now</span>
                           <Btn className="px-2 py-1 text-xs" onClick={() => mark(b.id, true)}>Attended</Btn>
                           <Btn variant="secondary" className="px-2 py-1 text-xs" onClick={() => mark(b.id, false)}>Didn&apos;t attend</Btn>
                         </span>
@@ -499,7 +499,7 @@ export function RtoRefreshers({ db, update }: { db: Db; update: Update }) {
             </Card>
           );
         })}
-        <p className="text-xs text-zinc-500">In the real app attendance can only be marked once the session has started, and RTO staff can add new sessions here.</p>
+        <p className="text-xs text-muted">In the real app attendance can only be marked once the session has started, and RTO staff can add new sessions here.</p>
       </div>
     </div>
   );
