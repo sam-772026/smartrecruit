@@ -86,9 +86,10 @@ scp /var/backups/carematch/*-<latest stamp>.* deploy/.env deploy/staff_users  ne
 # On the new server: run setup-server.sh and clone the repo as in "First deploy", then
 cp /root/.env deploy/.env && cp /root/staff_users deploy/staff_users
 sed -i 's/^DATA_LOCATION=.*/DATA_LOCATION=Australia/' deploy/.env
-$C up -d db && $C exec app npx prisma db push
-$C exec -T db pg_restore -U carematch -d carematch --clean --if-exists < /root/db-<stamp>.dump
 $C up -d --build
+$C exec -T db pg_restore -U carematch -d carematch --clean --if-exists < /root/db-<stamp>.dump
+$C exec app npx prisma db push      # adds anything newer than the backup
+$C restart app
 $C exec -T app tar -C /data -xzf - < /root/videos-<stamp>.tgz
 ```
 
