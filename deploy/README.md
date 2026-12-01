@@ -10,6 +10,14 @@ hiring panel until real staff accounts arrive in milestone 5.
 - A subdomain (e.g. `careers.example.edu.au`) with an A record pointing at the VPS IP address.
 - An Anthropic API key, kept only in `deploy/.env` on the server.
 
+## If the server already runs Traefik (e.g. Hostinger Docker Manager)
+
+Don't start Caddy, which would fight Traefik for ports 80 and 443. Set `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`,
+`TRAEFIK_CERTRESOLVER` and `STAFF_USERS` in `deploy/.env` (read the first three from Traefik's own settings), and skip
+`setup-server.sh`, which changes the firewall and SSH for the whole server. `deploy/compose.sh` then uses
+`docker-compose.traefik.yml`: only the app and Postgres start, nothing is published on the host, and Traefik routes the
+web address to the app with HTTPS. Use `deploy/compose.sh` wherever this guide says `$C`.
+
 ## First deploy
 
 ```bash
@@ -24,9 +32,10 @@ cp deploy/staff_users.example deploy/staff_users              # one line per pan
 docker run --rm caddy:2 caddy hash-password --plaintext 'a-long-password'   # paste the hash in
 
 # 3. Start, then create the tables
-C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
+C=deploy/compose.sh
 $C up -d --build
-$C run --rm app npx prisma db push
+$C exec app npx prisma db push
+$C exec app npm run db:seed-courses    # course catalogue; safe to re-run, never deletes
 ```
 
 **Never run `npm run db:seed` or `db:reset` on the server: they delete every row.**
@@ -50,7 +59,7 @@ and copy `/var/backups/carematch` off the server. Restore a database dump with
 
 ```bash
 cd /opt/carematch && git pull
-$C up -d --build && $C run --rm app npx prisma db push
+$C up -d --build && $C exec app npx prisma db push && $C exec app npm run db:seed-courses
 ```
 
 `prisma db push` refuses changes that would lose data; if it does, stop and check before going further.
@@ -69,7 +78,7 @@ Everything lives in two places: the database and the recordings volume. Moving t
 
 ```bash
 # On the old server: stop new answers coming in, then back up
-C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
+C=deploy/compose.sh
 $C stop app
 deploy/backup.sh            # writes db-*.dump and videos-*.tgz to /var/backups/carematch
 scp /var/backups/carematch/*-<latest stamp>.* deploy/.env deploy/staff_users  newserver:/root/
@@ -77,7 +86,7 @@ scp /var/backups/carematch/*-<latest stamp>.* deploy/.env deploy/staff_users  ne
 # On the new server: run setup-server.sh and clone the repo as in "First deploy", then
 cp /root/.env deploy/.env && cp /root/staff_users deploy/staff_users
 sed -i 's/^DATA_LOCATION=.*/DATA_LOCATION=Australia/' deploy/.env
-$C up -d db && $C run --rm app npx prisma db push
+$C up -d db && $C exec app npx prisma db push
 $C exec -T db pg_restore -U carematch -d carematch --clean --if-exists < /root/db-<stamp>.dump
 $C up -d --build
 $C exec -T app tar -C /data -xzf - < /root/videos-<stamp>.tgz
