@@ -12,8 +12,8 @@ hiring panel until real staff accounts arrive in milestone 5.
 
 ## If the server already runs Traefik (e.g. Hostinger Docker Manager)
 
-Don't start Caddy, which would fight Traefik for ports 80 and 443. Set `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`,
-`TRAEFIK_CERTRESOLVER` and `STAFF_USERS` in `deploy/.env` (read the first three from Traefik's own settings), and skip
+Don't start Caddy, which would fight Traefik for ports 80 and 443. Set `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER`
+and `STAFF_USERS` in `deploy/.env` (read the first two from Traefik's own settings, or run `deploy/init-env.sh`), and skip
 `setup-server.sh`, which changes the firewall and SSH for the whole server. `deploy/compose.sh` then uses
 `docker-compose.traefik.yml`: only the app and Postgres start, nothing is published on the host, and Traefik routes the
 web address to the app with HTTPS. Use `deploy/compose.sh` wherever this guide says `$C`.
