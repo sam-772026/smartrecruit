@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
+    "db:seed-courses": "tsx prisma/seed-courses.ts",
     "db:reset": "prisma db push && tsx prisma/seed.ts",
     "demo:data": "tsx demo/export-data.ts",
     "demo:build": "node demo/build.mjs"
