@@ -4,6 +4,7 @@ import { ROLE_LABELS } from "@/lib/compliance";
 import { SKILL_LABELS } from "@/lib/matching";
 import { sydneyAt } from "@/lib/time";
 import { Button, Card, fieldClass, textareaClass } from "@/components/ui";
+import { DEFAULT_URGENT_RADIUS_KM, URGENT_RADIUS_OPTIONS } from "@/lib/shift-alerts";
 import { postShift } from "../../actions";
 
 const LANGUAGES = ["Arabic", "Cantonese", "Greek", "Hindi", "Italian", "Korean", "Mandarin", "Punjabi", "Tagalog", "Vietnamese"];
@@ -75,6 +76,22 @@ export default async function NewShift() {
           Notes for the worker
           <textarea name="notes" rows={2} className={textareaClass} placeholder="Wing, parking, who to ask for" />
         </label>
+        <fieldset className="rounded-control border border-line p-3 sm:col-span-2">
+          <legend className="px-1 text-sm font-medium">Urgent fill</legend>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="urgent" className="mt-0.5" />
+            <span>
+              Alert every cleared worker nearby now. The first to accept is booked.
+              <span className="block text-xs text-muted">For last-minute gaps. Otherwise nearby workers get a normal alert and you pick from the shortlist.</span>
+            </span>
+          </label>
+          <label className="mt-3 block text-sm font-medium">
+            Alert workers within
+            <select name="radius" defaultValue={String(DEFAULT_URGENT_RADIUS_KM)} className={field}>
+              {URGENT_RADIUS_OPTIONS.map((km) => <option key={km} value={km}>{km} km</option>)}
+            </select>
+          </label>
+        </fieldset>
         <div className="sm:col-span-2">
           <Button type="submit">Post and see matches</Button>
         </div>

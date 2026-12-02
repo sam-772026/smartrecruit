@@ -4,14 +4,17 @@ import { loadAllWorkers, toMatchShift, toMatchWorker } from "@/lib/data";
 import { requireSession } from "@/lib/session";
 import { CREDENTIAL_LABELS, ROLE_LABELS, SETTING_LABELS, isValidFor, requiredCredentials } from "@/lib/compliance";
 import { SKILL_LABELS, shortlist } from "@/lib/matching";
-import { fmtDay, fmtShift } from "@/lib/time";
+import { fmtDay, fmtShift, fmtTime } from "@/lib/time";
 import Link from "next/link";
-import { Avatar, Button, Card, ConfirmSubmit, Notice, Pill, SectionTitle } from "@/components/ui";
+import { Avatar, Button, Card, ConfirmSubmit, Notice, Pill, SectionTitle, fieldClass } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import type { InterviewResult, VideoResult } from "@/lib/ai/rubric";
 import { TAG_LABELS, VIDEO_TAG_LABELS } from "@/lib/ai/rubric";
 import { RATING_LABELS, REHIRE_LABELS, SCALE, type RatingKey } from "@/lib/references";
 import { offerShift, toggleFavourite, withdrawOffer } from "../../../actions";
+import { broadcastUrgent } from "../../../shift-alert-actions";
+import { DEFAULT_URGENT_RADIUS_KM, URGENT_RADIUS_OPTIONS } from "@/lib/shift-alerts";
+import { AutoRefresh } from "@/components/AutoRefresh";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +62,9 @@ export default async function ShiftDetail({ params, searchParams }: { params: Pr
   const selected = matches.find((m) => m.workerId === sp.w) ?? matches[0];
   const sel = selected ? byId.get(selected.workerId)! : null;
   const stage = active ? (active.status === "ACCEPTED" ? 2 : 1) : 0;
+  const canBroadcast = !active && shift.status === "OPEN" && shift.startsAt > now;
+  const waitingUrgent = canBroadcast && shift.urgent;
+  const wider = URGENT_RADIUS_OPTIONS.filter((km) => !shift.broadcastKm || km > shift.broadcastKm);
 
   return (
     <div>
@@ -83,10 +89,43 @@ export default async function ShiftDetail({ params, searchParams }: { params: Pr
         </ol>
       </div>
 
+      {waitingUrgent && <AutoRefresh seconds={15} />}
+      {sp.alerted && Number(sp.alerted) > 0 && <Notice tone="green" className="mb-4">{sp.alerted} nearby {sp.alerted === "1" ? "worker who meets" : "workers who meet"} every check for this shift {sp.alerted === "1" ? "has" : "have"} been alerted. They can accept it straight away, or you can send an offer below.</Notice>}
+      {sp.urgent !== undefined && <Notice tone={Number(sp.urgent) > 0 ? "green" : "amber"} className="mb-4">{Number(sp.urgent) > 0 ? `Urgent alert sent to ${sp.urgent} cleared ${sp.urgent === "1" ? "worker" : "workers"}. The first to accept is booked, and this page updates by itself.` : "No new cleared workers in that range. Try a wider range, or send an offer from the shortlist."}</Notice>}
+      {active?.status === "ACCEPTED" && shift.urgent && <Notice tone="green" className="mb-4">Filled by urgent alert.</Notice>}
       {sp.blocked && <Notice tone="red" className="mb-4">That worker&apos;s checks changed and they can no longer take this shift. The list below is up to date.</Notice>}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_360px]">
         <aside className="space-y-4">
+          {canBroadcast && (
+            <Card className={shift.urgent ? "border-bad/40" : ""}>
+              <SectionTitle as="h3">Urgent fill</SectionTitle>
+              {shift.urgent && shift.broadcastAt ? (
+                <p className="text-sm">
+                  Alert sent to <b>{shift.broadcastCount}</b> cleared {shift.broadcastCount === 1 ? "worker" : "workers"} within {shift.broadcastKm} km at {fmtTime(shift.broadcastAt)}. Waiting for the first to accept.
+                </p>
+              ) : (
+                <p className="text-sm text-muted">Need someone fast? Alert every worker nearby who meets every check. The first to accept is booked.</p>
+              )}
+              {wider.length > 0 && <form action={broadcastUrgent} className="mt-3 space-y-2">
+                <input type="hidden" name="shiftId" value={shift.id} />
+                <label className="block text-[13px] font-medium">
+                  {shift.urgent ? "Widen to" : "Workers within"}
+                  <select name="radius" defaultValue={String(wider.includes(DEFAULT_URGENT_RADIUS_KM) ? DEFAULT_URGENT_RADIUS_KM : wider[0])} className={fieldClass}>
+                    {wider.map((km) => <option key={km} value={km}>{km} km</option>)}
+                  </select>
+                </label>
+                <ConfirmSubmit
+                    label={shift.urgent ? "Alert more workers" : "Send urgent alert"}
+                    variant={shift.urgent ? "secondary" : "primary"}
+                    className="w-full"
+                    title="Send an urgent alert?"
+                    confirmLabel="Send alert"
+                    body={<>Every cleared worker in range gets an alert now. The first to accept is booked straight away, so only send it if you&apos;ll take whoever accepts. Workers already alerted aren&apos;t alerted twice.</>}
+                />
+              </form>}
+            </Card>
+          )}
           <Card>
             <SectionTitle as="h3">This shift</SectionTitle>
             {(shift.skills.length > 0 || shift.language || shift.involvesChildren) && (

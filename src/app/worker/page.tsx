@@ -25,6 +25,7 @@ import { Icon, type IconName } from "@/components/icons";
 import { acceptShift, declineShift, signOut } from "../actions";
 import { redirect } from "next/navigation";
 import { DistanceTag, NearMe, type NearItem } from "./NearMe";
+import { AutoRefresh } from "@/components/AutoRefresh";
 
 const MAP_TILES = process.env.MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const MAP_ATTRIBUTION = process.env.MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
@@ -68,7 +69,12 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
     const blockers = checkEligibility(wHere, ms);
     return { shift: s, blockers, match: blockers.length ? null : scoreWorker(wHere, ms, now) };
   });
-  const eligible = feed.filter((f) => f.match).sort((a, b) => b.match!.score - a.match!.score);
+  // A shift opened from an alert goes first, then urgent shifts, then best fit.
+  const focus = tab === "shifts" ? sp.focus : undefined;
+  const rank = (f: (typeof feed)[number]) => (f.shift.id === focus ? 2 : f.shift.urgent ? 1 : 0);
+  const eligible = feed.filter((f) => f.match).sort((a, b) => rank(b) - rank(a) || b.match!.score - a.match!.score);
+  const focusGone = !!focus && !eligible.some((f) => f.shift.id === focus);
+  const urgentNow = eligible.filter((f) => f.shift.urgent).slice(0, 2);
   const hidden = feed.filter((f) => !f.match);
 
   // Visa hours: show the busiest Monday-start fortnight that includes today.
@@ -98,11 +104,12 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
   const verified = walletRows.filter((r) => r.tone === "green");
   const firstName = worker.name.split(" ")[0];
   const todayLabel = new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", timeZone: "Australia/Sydney" }).format(now);
-  const best = eligible[0];
+  const best = eligible.find((f) => !f.shift.urgent);
   const title = { home: firstName ? `Hi ${firstName}` : "Today", shifts: "Shifts", wallet: "Wallet", me: "Me" }[tab];
 
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col bg-canvas">
+      <AutoRefresh seconds={30} />
       <header className="sticky top-0 z-10 bg-canvas/90 px-4 backdrop-blur pt-safe">
         <div className="flex items-end justify-between gap-3 pb-3 pt-3">
           <div className="min-w-0">
@@ -120,6 +127,7 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
         {sp.booked && <Notice tone="green">Shift booked. The facility has been told and it&apos;s in your upcoming shifts.</Notice>}
         {sp.blocked && <Notice tone="red">Couldn&apos;t book: {sp.blocked}</Notice>}
         {sp.taken && <Notice tone="amber">Sorry, someone else has just taken that shift.</Notice>}
+        {focusGone && !sp.taken && <Notice tone="amber">That shift has been filled or is no longer open. Here&apos;s what else you can take.</Notice>}
 
         {tab === "home" && (
           <>
@@ -182,6 +190,24 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                   </details>
                 )}
               </Card>
+            )}
+
+            {allReady && urgentNow.length > 0 && (
+              <section aria-labelledby="urgent-h" className="space-y-3">
+                <h2 id="urgent-h" className="flex items-center gap-1.5 text-[13px] font-semibold text-bad"><Icon name="bell" size={15} />{urgentNow.length === 1 ? "Urgent shift near you" : "Urgent shifts near you"}</h2>
+                {urgentNow.map((f) => (
+                  <ShiftCard key={f.shift.id} shift={f.shift} reasons={f.match!.reasons} score={f.match!.score} highlight>
+                    <form action={acceptShift}>
+                      <input type="hidden" name="shiftId" value={f.shift.id} />
+                      <ConfirmSubmit label="Accept" size="lg" className="w-full" title="Accept this shift?" confirmLabel="Accept shift" body={<ConfirmBody shift={f.shift} />} />
+                    </form>
+                    <form action={declineShift}>
+                      <input type="hidden" name="shiftId" value={f.shift.id} />
+                      <Button variant="secondary" size="lg" className="w-full">Pass</Button>
+                    </form>
+                  </ShiftCard>
+                ))}
+              </section>
             )}
 
             {allReady && offers.length === 0 && best && (
@@ -332,7 +358,7 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
             )}
             <div className="space-y-3">
               {eligible.map(({ shift, match }) => (
-                <ShiftCard key={shift.id} shift={shift} reasons={match!.reasons} score={match!.score}>
+                <ShiftCard key={shift.id} shift={shift} reasons={match!.reasons} score={match!.score} highlight={shift.id === focus}>
                   <form action={acceptShift}>
                     <input type="hidden" name="shiftId" value={shift.id} />
                     <ConfirmSubmit label="Accept" size="lg" className="w-full" title="Accept this shift?" confirmLabel="Accept shift" body={<ConfirmBody shift={shift} />} />
@@ -555,6 +581,7 @@ type ShiftView = {
   language: string | null;
   notes: string | null;
   involvesChildren: boolean;
+  urgent?: boolean;
   facility: { name: string; suburb: string; lat: number; lng: number };
 };
 
@@ -584,6 +611,7 @@ function ShiftCard({ shift, reasons, score, highlight, near, children }: { shift
       </div>
       <p className="mt-3 text-[15px] font-medium">{fmtShift(shift.startsAt, shift.endsAt)}</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
+        {shift.urgent && <Pill tone="red">Urgent · first to accept</Pill>}
         <Pill>${Number(shift.hourlyRate.toString()).toFixed(2)}/h base</Pill>
         <Pill>{hours} h</Pill>
         {shift.skills.map((s) => (

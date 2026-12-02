@@ -96,6 +96,7 @@ function ShiftTable({ shifts, empty }: { shifts: Row[]; empty?: React.ReactNode 
                 </span>
                 <span className="flex items-center gap-3 justify-self-end sm:justify-self-start">
                   <Pill tone={tone}>{label}</Pill>
+                  {x.urgent && x.status === "OPEN" && <Pill tone="red">Urgent</Pill>}
                   <span className="hidden sm:inline"><Stages status={x.status} /></span>
                 </span>
                 <span className="col-span-2 truncate text-[13px] text-muted sm:col-span-1 sm:text-sm sm:text-ink">{b?.worker.name ?? (x.status === "OPEN" ? "No one yet" : "")}</span>
