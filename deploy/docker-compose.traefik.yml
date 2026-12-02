@@ -59,7 +59,7 @@ services:
       - traefik.http.middlewares.carematch-headers.headers.contentTypeNosniff=true
       - traefik.http.middlewares.carematch-headers.headers.frameDeny=true
       - traefik.http.middlewares.carematch-headers.headers.referrerPolicy=no-referrer
-      - traefik.http.middlewares.carematch-headers.headers.permissionsPolicy=camera=(self), microphone=(self), geolocation=()
+      - traefik.http.middlewares.carematch-headers.headers.permissionsPolicy=camera=(self), microphone=(self), geolocation=(self)
 
 networks:
   internal:
