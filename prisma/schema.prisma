@@ -103,6 +103,11 @@ model Worker {
   videoIntroDone    Boolean       @default(false)
   graduatedAt       DateTime?
   createdAt         DateTime      @default(now())
+  // Shift alerts: tell the worker when a shift they can take opens within this distance of home.
+  shiftAlerts       Boolean       @default(true)
+  alertRadiusKm     Int           @default(15)
+  // Also email each alert (only when the server has SMTP set up).
+  alertEmail        Boolean       @default(true)
 
   credentials       Credential[]
   badges            Badge[]
@@ -188,6 +193,11 @@ model Shift {
   notes            String?
   status           ShiftStatus @default(OPEN)
   createdAt        DateTime    @default(now())
+  // Urgent fill: the facility broadcast this shift to cleared workers nearby; first to accept gets it.
+  urgent           Boolean     @default(false)
+  broadcastAt      DateTime?
+  broadcastKm      Int?
+  broadcastCount   Int         @default(0)
   bookings         Booking[]
 }
 
@@ -349,7 +359,7 @@ model Notification {
   id        String    @id @default(cuid())
   workerId  String
   worker    Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
-  kind      String // "expiry", "refresher", "reference"
+  kind      String // "expiry", "refresher", "reference", "shift", "urgent"
   title     String
   body      String
   link      String?
@@ -358,6 +368,7 @@ model Notification {
   readAt    DateTime?
 
   @@index([workerId, createdAt])
+  @@index([kind, createdAt])
 }
 
 // A short refresher course the RTO runs, such as CPR or first aid.

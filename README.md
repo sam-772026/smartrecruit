@@ -149,6 +149,19 @@ Training is free for active workers. "Active" means completed shifts in a rollin
 
 The window, thresholds and discount are set by RTO staff at `/rto/courses`, with each change audited. Free places are taken straight away. Paid places are requests: nothing is charged in the app, and the campus confirms the place after taking payment its usual way. Check any accredited-unit discount against the RTO's fee and marketing policies, because the Standards for RTOs restrict inducements to enrol in accredited training.
 
+## Shift alerts and urgent fill (`src/lib/shift-alerts.ts`)
+
+- **Shift alerts:** when a facility posts a shift, every worker who meets every check for it and lives within their
+  chosen distance (5 to 40 km, default 15) gets an alert in the app, and by email when SMTP is set up. Up to 5 a day
+  per worker. The alert opens the Shifts tab with that shift on top, ready to accept. Workers set the distance, or
+  turn alerts off, on `/worker/alerts`. Alerts for shifts that have since been filled show as "Filled".
+- **Urgent fill:** a facility ticks "Urgent" when posting, or presses "Send urgent alert" on an open shift. Every cleared
+  worker within the chosen range (5 to 25 km, never further than the worker's own setting) is alerted, ignoring the
+  daily limit. The first to accept is booked: the booking only goes through if the shift is still open at that
+  instant, so two people can never both get it. The facility can widen the range; nobody is alerted twice.
+- The worker app refreshes itself every 30 seconds, and a facility's shift page every 15 seconds while an urgent alert is out, so new alerts and fills show up without a reload.
+- Email is optional (`SMTP_URL`, `MAIL_FROM`). Web push and SMS are the next steps.
+
 ## Guide and What's new (`/rto/guide`, `src/content/guide.ts`)
 
 A plain-language manual for RTO staff: every module and feature (what it is, who uses it, where to find it, and whether
