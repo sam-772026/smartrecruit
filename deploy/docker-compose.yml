@@ -42,7 +42,6 @@ services:
       SITE_DOMAIN: ${SITE_DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./staff_users:/etc/caddy/staff_users:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

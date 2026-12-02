@@ -3,6 +3,9 @@ import { signIn } from "./actions";
 import { SETTING_LABELS } from "@/lib/compliance";
 import { Avatar } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
+import Link from "next/link";
+import { requireStaff } from "@/lib/staff";
+import { signOutStaff } from "./staff-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -14,14 +17,23 @@ const STAGE_LABEL: Record<string, string> = {
   EMPLOYED: "Employed",
 };
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
+  const me = await requireStaff();
+  const { denied } = await searchParams;
   const [workers, facilities] = await Promise.all([
     db.worker.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, stage: true, visaType: true } }),
     db.facility.findMany({ orderBy: { name: "asc" } }),
   ]);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-16 pt-12 sm:px-6 sm:pt-20">
+    <main className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6">
+      <nav aria-label="Account" className="mb-6 flex flex-wrap items-center justify-end gap-x-5 gap-y-2 text-sm text-muted sm:mb-14">
+        <span>Signed in as <Link href="/account" className="font-medium text-ink hover:underline">{me.name}</Link></span>
+        {me.isAdmin && <Link href="/rto/team" className="hover:text-ink">Staff accounts</Link>}
+        {me.isAdmin && <Link href="/rto/activity" className="hover:text-ink">Activity log</Link>}
+        <form action={signOutStaff}><button className="font-medium hover:text-ink">Sign out</button></form>
+      </nav>
+      {denied && <p role="alert" className="mb-6 rounded-card bg-bad-soft px-3.5 py-3 text-sm">Only admins can open that page.</p>}
       <div className="mb-10 max-w-2xl">
         <span aria-hidden="true" className="mb-5 grid size-10 place-items-center rounded-[10px] bg-accent text-on-accent"><Icon name="heart" size={20} /></span>
         <h1 className="text-[32px] font-semibold leading-tight tracking-tight sm:text-[40px]">CareMatch</h1>

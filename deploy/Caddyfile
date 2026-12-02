@@ -1,7 +1,6 @@
 # HTTPS certificates are issued and renewed automatically by Caddy (Let's Encrypt).
 #
-# Until staff accounts exist (milestone 5), everything except the candidate interview sits behind a
-# password prompt for the hiring panel. Candidates only ever reach /apply/<their link>.
+# Staff sign in to the app with their own accounts; candidates only ever reach /apply/<their link>.
 {$SITE_DOMAIN} {
 	encode zstd gzip
 	request_body {
@@ -20,15 +19,5 @@
 	@cron path /api/cron/*
 	respond @cron 404
 
-	@candidate path /apply/* /api/apply/* /_next/* /favicon.ico /manifest.webmanifest
-	handle @candidate {
-		reverse_proxy app:3000
-	}
-
-	handle {
-		basic_auth {
-			import /etc/caddy/staff_users
-		}
-		reverse_proxy app:3000
-	}
+	reverse_proxy app:3000
 }

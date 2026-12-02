@@ -67,6 +67,15 @@ export async function loadAllWorkers() {
   return db.worker.findMany({ include: workerInclude, orderBy: { name: "asc" } });
 }
 
+/** Records an action. Inside a staff sign-in, the person and their IP address are attached automatically. */
 export async function audit(actor: string, action: string, subject: string, detail?: Prisma.InputJsonValue) {
-  await db.auditEvent.create({ data: { actor, action, subject, detail } });
+  let who: { staffId: string; staffName: string; ip: string | null } | null = null;
+  try {
+    const { getStaff, clientIp } = await import("./staff");
+    const s = await getStaff();
+    if (s) who = { staffId: s.id, staffName: s.name, ip: await clientIp() };
+  } catch {
+    // Outside a web request (scripts, tests): nobody to attach.
+  }
+  await db.auditEvent.create({ data: { actor, action, subject, detail, ...who } });
 }
