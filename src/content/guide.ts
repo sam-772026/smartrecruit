@@ -55,6 +55,8 @@ export const MODULES: Module[] = [
       { name: "Courses and free training tiers", where: "RTO console › Courses", href: "/rto/courses", status: "live", what: "Your course catalogue and the rules for free training. Workers who complete shifts earn free refreshers, free CPD and a discount on accredited units. You set the thresholds and the discount; paid places are requests that your campus confirms after taking payment the usual way.", note: "Check any accredited-unit discount against the Standards for RTOs rules on inducements." },
       { name: "Outcomes report", where: "RTO console › Outcomes", href: "/rto/outcomes", status: "live", what: "How graduates are doing against the pilot targets: shift fill rate (target 70%) and graduates working within 30 days (target 50%), plus time to fill, days to first shift, repeat bookings and rehire rate, by cohort and per student. Download it as a spreadsheet." },
       { name: "Staff hiring (AI interview)", where: "RTO console › Staff hiring", href: "/rto/hiring", status: "standin", note: "Candidates type a short version of spoken answers until automatic transcription is switched on.", what: "For the RTO's own job openings, such as an office administrator. You set the questions and a weighted scoring guide, invite shortlisted candidates with a private link, and get each candidate's answers scored with evidence, strengths, gaps and follow-up questions. A person always makes the decision; answers are deleted after 180 days." },
+      { name: "Staff accounts", where: "RTO console › Staff accounts (admins only)", href: "/rto/team", status: "live", what: "Everyone on staff signs in with their own email and password. Admins add people, reset forgotten passwords and switch off the account of someone who leaves, which signs them out straight away. New people get a temporary password and choose their own the first time they sign in." },
+      { name: "Activity log", where: "RTO console › Activity log (admins only)", href: "/rto/activity", status: "live", what: "A record of who did what and when: candidates invited, decisions made, questions edited, candidates deleted, answers and recordings viewed, and sign-ins. Filter by person or type of action, or download it as a spreadsheet." },
       { name: "Guide and What's new", where: "RTO console › Guide", href: "/rto/guide", status: "live", what: "This page. It lists every part of the platform and what changed recently, and is updated with every new feature." },
     ],
   },
@@ -120,10 +122,10 @@ export const MODULES: Module[] = [
     who: "Whoever looks after the server",
     summary: "How the system is hosted and kept safe.",
     features: [
-      { name: "Hosting on your VPS", status: "live", what: "Runs on your Hostinger server in Docker, next to your existing Traefik. Updating is one command: cd /opt/carematch && git pull && deploy/compose.sh up -d --build." },
-      { name: "Daily jobs and backups", status: "live", what: "Once the nightly jobs are scheduled on the server (see the deploy guide), it backs up the database at 02:30 and sends expiry reminders and deletes old candidate data at 03:00. Backups are kept for 14 days; keep a copy off the server too." },
+      { name: "Hosting on your VPS", status: "live", what: "Runs on your Hostinger server in Docker, next to your existing Traefik. Updates are a few copy-paste commands, listed with each change." },
+      { name: "Daily jobs and backups", status: "live", what: "Every night (Sydney time) the server backs up the database and recordings at 2:30, checks each backup can be read, sends expiry reminders and deletes old candidate data at 3:00, and at 4:00 practises restoring the newest backup to prove it works. Backups are kept for 14 days, and putting the site back to an earlier backup is one command.", note: "Backups sit on the same server until an off-server copy is set up (Hostinger's VPS backups, or cloud storage)." },
       { name: "Clickable demo", status: "live", what: "A private, in-browser copy of the app with sample people, for showing partners without touching real data." },
-      { name: "Real sign-in", status: "planned", what: "Today sign-in is a demo picker. Before real users, workers will sign in with a one-time code by SMS or email, and staff with work accounts." },
+      { name: "Worker and facility sign-in", status: "planned", what: "Staff already sign in with their own accounts. Before real workers and facilities use the app, they will sign in with a one-time code by SMS or email instead of the demo picker." },
       { name: "SMS and automatic transcription", status: "planned", what: "Text message reminders, and automatic captions for spoken answers and video intros (Amazon Transcribe, Sydney)." },
     ],
   },
@@ -142,6 +144,8 @@ export type ChangeEntry = {
 
 /** Newest first. Add new entries at the top. */
 export const WHATS_NEW: ChangeEntry[] = [
+  { date: "2026-12-02", module: "rto-console", href: "/rto/team", title: "Your own sign-in and an activity log", body: "The shared panel password is gone: each staff member signs in with their own account. Admins manage accounts and can see who invited, decided, edited, deleted or viewed what." },
+  { date: "2026-12-02", module: "running", title: "Checked nightly backups", body: "Backups are now checked as they are made and test-restored every night, and the site can be put back to any of the last 14 days with one command." },
   { date: "2026-12-02", module: "facility-portal", title: "Shift alerts and urgent fill", body: "Workers are alerted when a shift they can take opens nearby, and can accept in one tap. Facilities can mark a shift urgent so every cleared worker nearby hears about it at once, and the first to accept gets it." },
   { date: "2026-12-02", module: "rto-console", href: "/rto/guide", title: "This guide and What's new", body: "A plain-language guide to every module, and this list of changes. It is updated with every new feature." },
   { date: "2026-12-02", module: "worker-app", title: "Near me map of open shifts", body: "Workers can see open shifts on a map and sorted by distance from their suburb or current location." },
