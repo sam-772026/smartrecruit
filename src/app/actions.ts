@@ -8,6 +8,8 @@ import { checkEligibility } from "@/lib/compliance";
 import { CULTURE_TAGS, LANGUAGES, scoreWorker } from "@/lib/matching";
 import { clearSession, requireSession, setSession } from "@/lib/session";
 import { parseSydneyLocal } from "@/lib/time";
+import { sendShiftAlerts, urgentBroadcast } from "@/lib/shift-alerts-store";
+import { DEFAULT_URGENT_RADIUS_KM, URGENT_RADIUS_OPTIONS } from "@/lib/shift-alerts";
 import type { Role } from "@prisma/client";
 
 export async function signIn(formData: FormData) {
@@ -55,7 +57,16 @@ export async function postShift(formData: FormData) {
     },
   });
   await audit(`facility:${facility.id}`, "shift.posted", `shift:${shift.id}`);
-  redirect(`/facility/shifts/${shift.id}`);
+  // Tell cleared workers nearby. Urgent shifts go to everyone in the chosen range straight away and
+  // the first to accept is booked; ordinary ones respect each worker's daily alert limit.
+  if (formData.get("urgent") === "on") {
+    const r = Number(formData.get("radius"));
+    const radiusKm = (URGENT_RADIUS_OPTIONS as readonly number[]).includes(r) ? r : DEFAULT_URGENT_RADIUS_KM;
+    const n = await urgentBroadcast(shift.id, radiusKm, `facility:${facility.id}`);
+    redirect(`/facility/shifts/${shift.id}?urgent=${n}`);
+  }
+  const run = await sendShiftAlerts(shift.id, { actor: `facility:${facility.id}` });
+  redirect(`/facility/shifts/${shift.id}?alerted=${run.alerted}`);
 }
 
 export async function offerShift(formData: FormData) {
@@ -112,14 +123,17 @@ export async function acceptShift(formData: FormData) {
     redirect(`/worker?tab=shifts&blocked=${encodeURIComponent(blockers[0].message)}`);
   }
   const offer = await db.booking.findFirst({ where: { shiftId, workerId: s.id, status: "OFFERED" } });
-  if (!offer && shift.status !== "OPEN") redirect("/worker?tab=shifts&taken=1");
-  const m = scoreWorker(toMatchWorker(worker, shift.facilityId), toMatchShift(shift), new Date());
-  await db.$transaction([
-    offer
-      ? db.booking.update({ where: { id: offer.id }, data: { status: "ACCEPTED", respondedAt: new Date() } })
-      : db.booking.create({ data: { shiftId, workerId: s.id, status: "ACCEPTED", matchScore: m.score, reasons: m.reasons, respondedAt: new Date() } }),
-    db.shift.update({ where: { id: shiftId }, data: { status: "BOOKED" } }),
-  ]);
+  const m = scoreWorker(toMatchWorker(worker, shift.facilityId, new Date()), toMatchShift(shift), new Date());
+  // First to accept wins: the shift only moves to BOOKED if it is still in the state this worker saw,
+  // so two workers tapping Accept on an urgent shift at the same moment can't both be booked.
+  const booked = await db.$transaction(async (tx) => {
+    const claim = await tx.shift.updateMany({ where: { id: shiftId, status: offer ? "OFFERED" : "OPEN" }, data: { status: "BOOKED" } });
+    if (claim.count !== 1) return false;
+    if (offer) await tx.booking.update({ where: { id: offer.id }, data: { status: "ACCEPTED", respondedAt: new Date() } });
+    else await tx.booking.create({ data: { shiftId, workerId: s.id, status: "ACCEPTED", matchScore: m.score, reasons: m.reasons, respondedAt: new Date() } });
+    return true;
+  });
+  if (!booked) redirect("/worker?tab=shifts&taken=1");
   await audit(`worker:${s.id}`, "booking.accepted", `shift:${shiftId}`);
   redirect("/worker?booked=1");
 }

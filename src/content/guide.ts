@@ -1,0 +1,160 @@
+/**
+ * The RTO admin guide (/rto/guide): every module and feature in plain language, and a dated
+ * "What's new" list.
+ *
+ * KEEP THIS UP TO DATE. Any change that adds, changes or removes something a person can see or
+ * use must, in the same pull request:
+ *   1. add an entry at the TOP of WHATS_NEW (newest first, date in Sydney time), and
+ *   2. add or edit the feature under the right module in MODULES (or add a module).
+ * Write for a non-technical RTO manager: what it is, who uses it, why it matters. No code names.
+ * `src/content/guide.test.ts` checks the dates, the ids and that every link points at a real page.
+ */
+
+export type FeatureStatus = "live" | "standin" | "planned";
+
+export const STATUS_LABEL: Record<FeatureStatus, string> = {
+  live: "Live",
+  standin: "Live, with a stand-in",
+  planned: "Coming next",
+};
+
+export type Feature = {
+  name: string;
+  /** What it is and why it matters, in one or two plain sentences. */
+  what: string;
+  /** Where to find it, written the way a person would navigate there. */
+  where?: string;
+  /** A page in the RTO console. Only /rto pages: the other apps need their own sign-in. */
+  href?: string;
+  status: FeatureStatus;
+  /** For "standin" and "planned": what is still to come. */
+  note?: string;
+};
+
+export type Module = {
+  id: string;
+  name: string;
+  /** Who uses it. */
+  who: string;
+  summary: string;
+  features: Feature[];
+};
+
+export const MODULES: Module[] = [
+  {
+    id: "rto-console",
+    name: "RTO console",
+    who: "RTO staff (you)",
+    summary: "Where the RTO sees every student's progress towards work, signs off skills, keeps records current and reports on outcomes.",
+    features: [
+      { name: "Overview", where: "RTO console › Overview", href: "/rto", status: "live", what: "Your home page. \"Needs attention\" lists students stuck on a Ready to work step. Below it are the two pilot targets (shift fill rate and graduates with a first shift), the cohort by stage, and a searchable table of every student's readiness." },
+      { name: "Import records", where: "RTO console › Import records", href: "/rto/import", status: "live", what: "Bring students and unit results in from VETtrak (or any student system) as a CSV, and check records (first aid, CPR, NDIS screening, vaccinations and so on) from your in-house system. You always see a preview first, and an import only ever adds or updates; it never deletes anyone." },
+      { name: "Skill sign-offs (trainer badges)", where: "RTO console › Skill sign-offs", href: "/rto/badges", status: "live", what: "A trainer confirms a student can do a practical skill (for example manual handling with a hoist) and how they checked it. Facilities see these badges on shortlists, and they count more in matching than a completed unit alone. Withdrawing a badge takes effect straight away." },
+      { name: "Placement references", where: "RTO console › References", href: "/rto/references", status: "standin", note: "For now you copy the link into your own email. Automatic emails come with the security and sign-in work.", what: "Ask a student's placement supervisor to rate them. Only RTO staff can create the supervisor's link, so a student can never fill in their own. Links work once and expire after 21 days. A \"would hire again\" reference helps the student on shortlists." },
+      { name: "Renewals and alerts", where: "RTO console › Renewals and alerts", href: "/rto/refreshers", status: "live", what: "Shows credentials about to expire and the reminders sent (60, 30 and 7 days before, and on the day). Add CPR and first aid refresher sessions here; marking a student as attended renews the credential in their wallet automatically." },
+      { name: "Courses and free training tiers", where: "RTO console › Courses", href: "/rto/courses", status: "live", what: "Your course catalogue and the rules for free training. Workers who complete shifts earn free refreshers, free CPD and a discount on accredited units. You set the thresholds and the discount; paid places are requests that your campus confirms after taking payment the usual way.", note: "Check any accredited-unit discount against the Standards for RTOs rules on inducements." },
+      { name: "Outcomes report", where: "RTO console › Outcomes", href: "/rto/outcomes", status: "live", what: "How graduates are doing against the pilot targets: shift fill rate (target 70%) and graduates working within 30 days (target 50%), plus time to fill, days to first shift, repeat bookings and rehire rate, by cohort and per student. Download it as a spreadsheet." },
+      { name: "Staff hiring (AI interview)", where: "RTO console › Staff hiring", href: "/rto/hiring", status: "standin", note: "Candidates type a short version of spoken answers until automatic transcription is switched on.", what: "For the RTO's own job openings, such as an office administrator. You set the questions and a weighted scoring guide, invite shortlisted candidates with a private link, and get each candidate's answers scored with evidence, strengths, gaps and follow-up questions. A person always makes the decision; answers are deleted after 180 days." },
+      { name: "Guide and What's new", where: "RTO console › Guide", href: "/rto/guide", status: "live", what: "This page. It lists every part of the platform and what changed recently, and is updated with every new feature." },
+    ],
+  },
+  {
+    id: "worker-app",
+    name: "Worker app",
+    who: "Students and graduates, on their phone",
+    summary: "A phone app (added to the home screen from the browser) where workers get ready to work, keep their credentials current and pick up shifts.",
+    features: [
+      { name: "Today and Ready to work", where: "Worker app › Today", status: "live", what: "The worker's home screen. A Ready to work checklist shows the next step to becoming bookable (checks, interview, video intro), then their upcoming shifts and anything expiring." },
+      { name: "Shifts: Best match", where: "Worker app › Shifts", status: "live", what: "Open shifts the worker is allowed to take, best fit first. They accept or pass on offers here. Shifts they can't take yet are hidden from booking, with the reason." },
+      { name: "Shifts: Near me map", where: "Worker app › Shifts › Near me", status: "live", what: "The same shifts on a map and sorted by distance, with 5, 10 or 25 km filters. Distance is from the worker's saved suburb, or their phone's location if they tap \"Use my location\". A live location never leaves the phone." },
+      { name: "Wallet", where: "Worker app › Wallet", status: "live", what: "Every credential the worker holds (first aid, CPR, NDIS screening, police check, visa and more), with status and expiry, sorted so what needs attention is first." },
+      { name: "Adding their own checks", where: "Worker app › Wallet", status: "live", what: "Workers enter a check number (for example their NDIS screening). It stays pending until a reviewer confirms it on the official register." },
+      { name: "Student visa hours", where: "Worker app › Today", status: "live", what: "For student visa holders: hours booked this fortnight against the 48 hour limit. The app won't let them book a shift that goes over, except in scheduled course breaks." },
+      { name: "Screening interview", where: "Worker app › Me › AI screening interview", status: "standin", note: "Spoken answers use stand-in captions until automatic transcription is connected.", what: "Five written care scenarios, the same for everyone, answered by typing or by recording a video. Only the words are scored, never the video. The result is a band (Strong, Ready, Needs a conversation), never a pass or fail, and some results always go to a person to check." },
+      { name: "Video intro", where: "Worker app › Me › Video intro", status: "standin", note: "Stand-in captions until automatic transcription is connected.", what: "A 60 to 120 second introduction. AI scores only what is said and how clearly, from the transcript; there is no facial or body-language analysis. Facilities watch the clip themselves. Workers can re-record or delete it any time." },
+      { name: "Placement reference request", where: "Worker app › Me › Placement reference", status: "live", what: "A student asks for a reference from their placement supervisor. RTO staff then send the supervisor the link." },
+      { name: "Shift alerts", where: "Worker app › Alerts", status: "live", what: "When a shift opens near the worker that they meet every check for, they get an alert and can accept it in one tap. Each worker picks how far they will travel (5 to 40 km) or turns alerts off. At most 5 a day, plus urgent ones. Alerts also go by email once an email account is set up on the server.", note: "Text messages and phone pop-up notifications are coming next." },
+      { name: "Expiry alerts and refresher booking", where: "Worker app › Alerts", status: "standin", note: "In-app only for now; SMS comes with the security and sign-in work.", what: "Reminders before a credential expires, and booking into a CPR or first aid refresher straight from the alert." },
+      { name: "Courses", where: "Worker app › Today › Training", status: "live", what: "Suggested courses based on what is expiring and what skills open shifts ask for. Shows which courses are free for this worker and lets them request paid ones." },
+      { name: "Languages and culture", where: "Worker app › Me › Profile", status: "live", what: "Optional: languages the worker speaks and cultural or faith practices they know. This only ever helps a worker rank higher; it is never used to exclude anyone." },
+    ],
+  },
+  {
+    id: "facility-portal",
+    name: "Facility portal",
+    who: "Roster managers at partner aged care, NDIS and community providers",
+    summary: "Where partner facilities post shifts and book workers who are already checked and compliant.",
+    features: [
+      { name: "Post a shift", where: "Facility portal › Post a shift", status: "live", what: "Role, time, setting (aged care, NDIS, community), skills needed and whether children are involved. The compliance rules for that shift are applied automatically." },
+      { name: "Shortlist with reasons", where: "Facility portal › a shift", status: "live", what: "A ranked list of workers who meet every compliance rule, each with plain reasons (for example a trainer-verified skill, or having worked at the site before). The page also shows how many workers were excluded and why." },
+      { name: "Offer and booking", where: "Facility portal › a shift › Offer shift", status: "live", what: "The facility offers a shift to one worker and confirms first. The rules are checked again at the moment of booking, so a non-compliant booking can't happen. The facility employs and pays the worker." },
+      { name: "Urgent fill", where: "Facility portal › Post a shift, or a shift › Urgent fill", status: "live", what: "For last-minute gaps: every worker nearby who meets every check is alerted at once, and the first to accept is booked straight away. Two people can never both get the shift. The facility chooses the range (5 to 25 km) and can widen it if nobody bites." },
+      { name: "Favourites", where: "Facility portal › a shift", status: "live", what: "Star workers you'd like back; they are marked on future shortlists." },
+      { name: "Residents' languages and culture", where: "Facility portal › Residents", status: "live", what: "Languages and cultural or faith practices common among residents or clients, used to rank workers who can help. Never a filter." },
+    ],
+  },
+  {
+    id: "ops",
+    name: "Ops review queue",
+    who: "Whoever checks documents and flagged AI results (sign in as \"CareMatch ops\")",
+    summary: "The human check behind the automation: credentials to confirm on official registers, and interviews or videos the AI flagged or couldn't assess.",
+    features: [
+      { name: "Review queue", where: "Ops", status: "live", what: "Tasks open automatically and show on time, due soon or overdue. Targets: 24 hours for checks, 48 hours for interviews and videos. One reviewer claims a task at a time." },
+      { name: "Confirm, reject or ask for more", where: "Ops › a task", status: "live", what: "Confirming needs a tick that the reviewer checked the official source. Rejecting or asking for more sends the worker a message. Asking for a new video deletes the old one." },
+    ],
+  },
+  {
+    id: "rules",
+    name: "Rules behind matching",
+    who: "Applies everywhere",
+    summary: "The rules the platform enforces on its own, so nobody has to remember them.",
+    features: [
+      { name: "Compliance hard filters", status: "live", what: "Every shift needs first aid, CPR and the Code of Conduct. NDIS shifts need NDIS worker screening; aged care needs a police check or NDIS screening; community needs a police check; shifts with children need a WWCC; nurses need AHPRA. Credentials must still be valid when the shift ends, and bookings can't overlap.", note: "These rules still need legal sign-off." },
+      { name: "Matching and ranking", status: "live", what: "Eligible workers are ranked on trainer-verified skills and units, having worked at the site before, travel distance, language (only ever a bonus) and a fair share for new graduates. Protected attributes such as age, gender or background are never inputs." },
+      { name: "AI scoring", status: "standin", note: "Runs on the built-in stand-in scorer until an Anthropic API key is added on the server.", what: "AI reads only text: interview answers and video transcripts. It never sees faces or video. Any unsafe answer, borderline score or AI outage goes to a person instead of blocking the worker." },
+    ],
+  },
+  {
+    id: "running",
+    name: "Running the platform",
+    who: "Whoever looks after the server",
+    summary: "How the system is hosted and kept safe.",
+    features: [
+      { name: "Hosting on your VPS", status: "live", what: "Runs on your Hostinger server in Docker, next to your existing Traefik. Updating is one command: cd /opt/carematch && git pull && deploy/compose.sh up -d --build." },
+      { name: "Daily jobs and backups", status: "live", what: "Once the nightly jobs are scheduled on the server (see the deploy guide), it backs up the database at 02:30 and sends expiry reminders and deletes old candidate data at 03:00. Backups are kept for 14 days; keep a copy off the server too." },
+      { name: "Clickable demo", status: "live", what: "A private, in-browser copy of the app with sample people, for showing partners without touching real data." },
+      { name: "Real sign-in", status: "planned", what: "Today sign-in is a demo picker. Before real users, workers will sign in with a one-time code by SMS or email, and staff with work accounts." },
+      { name: "SMS and automatic transcription", status: "planned", what: "Text message reminders, and automatic captions for spoken answers and video intros (Amazon Transcribe, Sydney)." },
+    ],
+  },
+];
+
+export type ChangeEntry = {
+  /** Sydney date, YYYY-MM-DD. */
+  date: string;
+  title: string;
+  /** One or two plain sentences: what changed and what it means for the RTO. */
+  body: string;
+  /** The MODULES id it belongs to. */
+  module: Module["id"];
+  href?: string;
+};
+
+/** Newest first. Add new entries at the top. */
+export const WHATS_NEW: ChangeEntry[] = [
+  { date: "2026-12-02", module: "facility-portal", title: "Shift alerts and urgent fill", body: "Workers are alerted when a shift they can take opens nearby, and can accept in one tap. Facilities can mark a shift urgent so every cleared worker nearby hears about it at once, and the first to accept gets it." },
+  { date: "2026-12-02", module: "rto-console", href: "/rto/guide", title: "This guide and What's new", body: "A plain-language guide to every module, and this list of changes. It is updated with every new feature." },
+  { date: "2026-12-02", module: "worker-app", title: "Near me map of open shifts", body: "Workers can see open shifts on a map and sorted by distance from their suburb or current location." },
+  { date: "2026-12-01", module: "running", title: "Ready for your Hostinger server", body: "The platform now runs on your VPS alongside the existing Traefik, with a guided settings script, nightly backups and steps for moving to an Australian server later." },
+  { date: "2026-12-01", module: "rto-console", href: "/rto/courses", title: "Course catalogue for the live server", body: "The real course list can be loaded on the server without adding any sample people." },
+  { date: "2026-12-01", module: "running", title: "Demo matches the new design", body: "The clickable demo now looks the same as the real app." },
+  { date: "2026-12-01", module: "rto-console", href: "/rto/hiring", title: "Staff hiring with AI interviews", body: "Interview candidates for RTO roles such as office administrator, with private links, your own questions and a weighted scoring guide." },
+  { date: "2026-12-01", module: "worker-app", title: "Free training for active workers", body: "Workers who pick up shifts earn free refreshers, free CPD and a discount on accredited units. You set the rules in Courses." },
+  { date: "2026-12-01", module: "worker-app", title: "Video answers to the interview", body: "Workers can say their interview answers on video instead of typing. Only the transcript is scored." },
+  { date: "2026-12-01", module: "rto-console", title: "New look across every screen", body: "A calmer, cleaner design with dark mode, a page search (Ctrl+K or ⌘K) and clearer status labels." },
+  { date: "2026-11-30", module: "rto-console", href: "/rto/import", title: "Import from VETtrak and your check records", body: "Bring in students, unit results and check records by CSV, with a preview before anything changes." },
+  { date: "2026-11-30", module: "ops", title: "Ops review queue and credential checks", body: "Checks and flagged AI results go to a review queue with 24 and 48 hour targets. The outcomes report arrived at the same time." },
+  { date: "2026-11-30", module: "rto-console", href: "/rto/badges", title: "Skill sign-offs, references, alerts, languages", body: "Trainer badges, placement references, expiry reminders with refresher booking, and language and culture matching." },
+  { date: "2026-11-30", module: "worker-app", title: "AI screening interview and video intro", body: "Workers complete a scenario interview and a short video intro. AI scores the words only, and a person reviews anything flagged." },
+  { date: "2026-11-30", module: "facility-portal", title: "First working version", body: "Worker wallet and Ready to work, facility shift posting with a compliant shortlist, booking, and the RTO overview." },
+];

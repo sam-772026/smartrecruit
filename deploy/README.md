@@ -107,6 +107,11 @@ $C up -d --build && $C exec app npx prisma db push --skip-generate && $C exec ap
 otherwise stop `git pull`). `deploy/.env` and the backups are not tracked, so they are never touched.
 `prisma db push` refuses changes that would lose data; if it does, stop and check before going further.
 
+## Shift alert emails (optional)
+
+Workers always get shift alerts in the app. To email them too, add an SMTP mailbox to `deploy/.env`
+(see `env.example`: `SMTP_URL` and `MAIL_FROM`) and run `$C up -d`. Workers can turn emails off on their Alerts page.
+
 ## Security checklist
 
 - SSH keys only, firewall on, automatic security updates (setup-server.sh).
