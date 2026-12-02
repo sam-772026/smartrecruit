@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { getStaff } from "@/lib/staff";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/data";
 import { ALLOWED_TYPES, MAX_VIDEO_BYTES, saveVideoFile } from "@/lib/video-store";
@@ -7,6 +8,8 @@ import { videoPrompt } from "@/lib/screening";
 import { transcribe } from "@/lib/transcribe";
 
 export async function POST(req: Request) {
+  // Not covered by middleware (see src/middleware.ts), so check the staff sign-in here.
+  if (!(await getStaff())) return NextResponse.json({ error: "Your sign-in has ended. Sign in again, then record again." }, { status: 401 });
   const s = await getSession();
   if (!s || s.kind !== "worker") return NextResponse.json({ error: "Sign in as a worker" }, { status: 401 });
 

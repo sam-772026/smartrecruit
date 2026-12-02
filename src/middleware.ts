@@ -36,5 +36,8 @@ export async function middleware(req: NextRequest) {
 
 export const config = {
   runtime: "nodejs",
-  matcher: ["/((?!_next/static|_next/image).*)"],
+  // Video uploads skip middleware: Next.js copies a request body for middleware and breaks on
+  // anything over about 10 MB, which a 1 to 3 minute recording easily is. Those routes check the
+  // staff sign-in themselves (or the candidate's private link).
+  matcher: ["/((?!_next/static|_next/image|api/video/upload|api/interview/clip|api/apply/clip).*)"],
 };

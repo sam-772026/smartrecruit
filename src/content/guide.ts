@@ -144,6 +144,7 @@ export type ChangeEntry = {
 
 /** Newest first. Add new entries at the top. */
 export const WHATS_NEW: ChangeEntry[] = [
+  { date: "2026-12-02", module: "running", title: "Longer video answers upload again", body: "Recordings longer than about a minute failed to upload after staff sign-ins arrived. They now upload as before, for workers and for hiring candidates." },
   { date: "2026-12-02", module: "rto-console", href: "/rto/team", title: "Your own sign-in and an activity log", body: "The shared panel password is gone: each staff member signs in with their own account. Admins manage accounts and can see who invited, decided, edited, deleted or viewed what." },
   { date: "2026-12-02", module: "running", title: "Checked nightly backups", body: "Backups are now checked as they are made and test-restored every night, and the site can be put back to any of the last 14 days with one command." },
   { date: "2026-12-02", module: "facility-portal", title: "Shift alerts and urgent fill", body: "Workers are alerted when a shift they can take opens nearby, and can accept in one tap. Facilities can mark a shift urgent so every cleared worker nearby hears about it at once, and the first to accept gets it." },
