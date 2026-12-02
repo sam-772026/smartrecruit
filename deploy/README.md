@@ -34,7 +34,7 @@ docker run --rm caddy:2 caddy hash-password --plaintext 'a-long-password'   # pa
 # 3. Start, then create the tables
 C=deploy/compose.sh
 $C up -d --build
-$C exec app npx prisma db push
+$C exec app npx prisma db push --skip-generate
 $C exec app npm run db:seed-courses    # course catalogue; safe to re-run, never deletes
 ```
 
@@ -59,7 +59,7 @@ and copy `/var/backups/carematch` off the server. Restore a database dump with
 
 ```bash
 cd /opt/carematch && git pull
-$C up -d --build && $C exec app npx prisma db push && $C exec app npm run db:seed-courses
+$C up -d --build && $C exec app npx prisma db push --skip-generate && $C exec app npm run db:seed-courses
 ```
 
 `prisma db push` refuses changes that would lose data; if it does, stop and check before going further.
@@ -88,7 +88,7 @@ cp /root/.env deploy/.env && cp /root/staff_users deploy/staff_users
 sed -i 's/^DATA_LOCATION=.*/DATA_LOCATION=Australia/' deploy/.env
 $C up -d --build
 $C exec -T db pg_restore -U carematch -d carematch --clean --if-exists < /root/db-<stamp>.dump
-$C exec app npx prisma db push      # adds anything newer than the backup
+$C exec app npx prisma db push --skip-generate      # adds anything newer than the backup
 $C restart app
 $C exec -T app tar -C /data -xzf - < /root/videos-<stamp>.tgz
 ```
