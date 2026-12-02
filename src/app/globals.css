@@ -137,3 +137,28 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---- Jobs near me map (Leaflet) ---- */
+.cm-map { isolation: isolate; font: inherit; }
+.cm-map.leaflet-container { background: var(--cm-surface); }
+.cm-map .leaflet-tile-pane { filter: grayscale(0.85) contrast(0.95) brightness(1.03); }
+.cm-map .leaflet-control-attribution { font-size: 10px; background: color-mix(in srgb, var(--cm-canvas) 80%, transparent); color: var(--cm-muted); }
+.cm-map .leaflet-control-attribution a { color: var(--cm-muted); }
+.cm-map .leaflet-bar { border: 1px solid var(--cm-line); box-shadow: none; border-radius: 8px; overflow: hidden; }
+.cm-map .leaflet-bar a { background: var(--cm-raised); color: var(--cm-ink); border-color: var(--cm-line); width: 32px; height: 32px; line-height: 30px; }
+.cm-map-radius { stroke: var(--cm-accent); stroke-width: 1.5; stroke-dasharray: 4 4; fill: var(--cm-accent); fill-opacity: 0.05; }
+.cm-map-me { display: block; width: 18px; height: 18px; border-radius: 9999px; background: var(--cm-info); border: 3px solid #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--cm-info) 22%, transparent); }
+.cm-map-pin {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9999px;
+  background: var(--cm-accent); color: var(--cm-on-accent); border: 2px solid var(--cm-canvas);
+  font-size: 13px; font-weight: 700; box-shadow: var(--cm-shadow); cursor: pointer;
+  transition: transform 150ms ease;
+}
+.cm-map-pin-muted { background: var(--cm-raised); color: var(--cm-muted); border-color: var(--cm-line-strong); }
+.cm-map-pin.is-selected { transform: scale(1.2); outline: 2px solid var(--cm-focus); outline-offset: 2px; }
+.leaflet-marker-icon:focus-visible .cm-map-pin { outline: 2px solid var(--cm-focus); outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .cm-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(0.85) brightness(0.85) contrast(0.9); }
+  :root:not(.light) .cm-map-me { border-color: var(--cm-canvas); }
+}
+@media (prefers-reduced-motion: reduce) { .cm-map-pin { transition: none; } }

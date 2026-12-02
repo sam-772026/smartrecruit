@@ -68,3 +68,10 @@ Icons are decorative (`aria-hidden`); the control around them carries the access
 Staff pages: content max 1152px, 24 to 40px gutters, one focal block at the top ("Needs attention",
 "Shifts need a worker", the shortlist). Worker app: one column, max 448px, 16px gutters, the single next
 step at the top of Today.
+
+## Maps (worker "Near me")
+
+`src/components/JobsMap.tsx`: Leaflet with OpenStreetMap tiles (free, no key), greyed so only our pins carry colour
+(dark mode inverts the tiles). Facility pins are accent circles with the number of open shifts; a grey pin means the
+worker can't take those shifts yet. The worker's point is the `info` blue dot. The list under the map is the
+accessible version and is always present. A worker's live location is used in the browser only and never saved.

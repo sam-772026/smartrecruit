@@ -24,6 +24,10 @@ import { Button, Card, ConfirmSubmit, LinkButton, Notice, Pill, Progress, Sectio
 import { Icon, type IconName } from "@/components/icons";
 import { acceptShift, declineShift, signOut } from "../actions";
 import { redirect } from "next/navigation";
+import { DistanceTag, NearMe, type NearItem } from "./NearMe";
+
+const MAP_TILES = process.env.MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const MAP_ATTRIBUTION = process.env.MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +39,7 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
   const session = await requireSession("worker");
   const sp = await searchParams;
   const tab: Tab = sp.tab === "shifts" || sp.tab === "wallet" || sp.tab === "me" ? sp.tab : "home";
+  const nearView = tab === "shifts" && sp.view === "near";
   const worker = await loadWorker(session.id);
   if (!worker) redirect("/");
   const now = new Date();
@@ -284,6 +289,43 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
         )}
 
         {tab === "shifts" && (
+          <nav aria-label="Sort shifts" className="grid grid-cols-2 gap-1 rounded-control bg-surface p-1">
+            {([["Best match", "/worker?tab=shifts", !nearView, "star"], ["Near me", "/worker?tab=shifts&view=near", nearView, "map"]] as const).map(([label, href, on, icon]) => (
+              <Link key={label} href={href} aria-current={on ? "page" : undefined} className={`flex h-9 items-center justify-center gap-1.5 rounded-[6px] text-[13px] font-semibold transition-colors ${on ? "bg-raised text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+                <Icon name={icon} size={16} />{label}
+              </Link>
+            ))}
+          </nav>
+        )}
+
+        {nearView && (
+          <NearMe
+            home={{ lat: worker.lat, lng: worker.lng, label: worker.suburb || "your suburb", source: "home" }}
+            tileUrl={MAP_TILES}
+            attribution={MAP_ATTRIBUTION}
+            items={feed.map((f): NearItem => ({ id: f.shift.id, facilityId: f.shift.facilityId, name: f.shift.facility.name, lat: f.shift.facility.lat, lng: f.shift.facility.lng, canTake: !!f.match }))}
+            cards={Object.fromEntries(feed.map((f) => [f.shift.id, f.match ? (
+              <ShiftCard shift={f.shift} reasons={f.match.reasons} score={f.match.score} near>
+                <form action={acceptShift}>
+                  <input type="hidden" name="shiftId" value={f.shift.id} />
+                  <ConfirmSubmit label="Accept" size="lg" className="w-full" title="Accept this shift?" confirmLabel="Accept shift" body={<ConfirmBody shift={f.shift} />} />
+                </form>
+                <form action={declineShift}>
+                  <input type="hidden" name="shiftId" value={f.shift.id} />
+                  <Button variant="secondary" size="lg" className="w-full">Pass</Button>
+                </form>
+              </ShiftCard>
+            ) : (
+              <div className="rounded-card border border-line bg-raised px-4 py-3">
+                <p className="text-sm font-medium">{f.shift.facility.name}</p>
+                <p className="text-[13px] text-muted"><DistanceTag lat={f.shift.facility.lat} lng={f.shift.facility.lng} /> · {f.shift.facility.suburb} · {fmtShift(f.shift.startsAt, f.shift.endsAt)}</p>
+                <p className="mt-1 flex items-start gap-1.5 text-[13px] text-warn"><Icon name="info" size={15} className="mt-px shrink-0" />{f.blockers.map((b) => b.message).join("; ")}</p>
+              </div>
+            )]))}
+          />
+        )}
+
+        {tab === "shifts" && !nearView && (
           <>
             {eligible.length === 0 && (
               <Card className="text-center"><p className="py-4 text-sm text-muted">{allReady ? "No shifts you can take right now. We'll let you know when one comes up." : "Finish your Ready to work steps to see shifts here."}</p></Card>
@@ -513,7 +555,7 @@ type ShiftView = {
   language: string | null;
   notes: string | null;
   involvesChildren: boolean;
-  facility: { name: string; suburb: string };
+  facility: { name: string; suburb: string; lat: number; lng: number };
 };
 
 function ConfirmBody({ shift }: { shift: ShiftView }) {
@@ -527,7 +569,7 @@ function ConfirmBody({ shift }: { shift: ShiftView }) {
   );
 }
 
-function ShiftCard({ shift, reasons, score, highlight, children }: { shift: ShiftView; reasons?: string[]; score?: number; highlight?: boolean; children?: React.ReactNode }) {
+function ShiftCard({ shift, reasons, score, highlight, near, children }: { shift: ShiftView; reasons?: string[]; score?: number; highlight?: boolean; near?: boolean; children?: React.ReactNode }) {
   const hours = (shift.endsAt.getTime() - shift.startsAt.getTime()) / 3_600_000;
   return (
     <Card as="article" className={highlight ? "border-line-strong shadow-pop" : ""}>
@@ -535,7 +577,7 @@ function ShiftCard({ shift, reasons, score, highlight, children }: { shift: Shif
         <div className="min-w-0">
           <h3 className="text-[17px] font-semibold leading-snug">{shift.facility.name}</h3>
           <p className="text-[13px] text-muted">
-            {shift.facility.suburb} · {SETTING_LABELS[shift.setting]} · {ROLE_LABELS[shift.role]}
+            {near && <><DistanceTag lat={shift.facility.lat} lng={shift.facility.lng} /> · </>}{shift.facility.suburb} · {SETTING_LABELS[shift.setting]} · {ROLE_LABELS[shift.role]}
           </p>
         </div>
         {score !== undefined && <span className="tabular shrink-0 text-sm font-semibold text-accent-ink">{score}% fit</span>}
