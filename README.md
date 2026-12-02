@@ -114,7 +114,6 @@ video. Clips are visible to the worker, RTO staff and ops reviewers (`/api/inter
 scoring, the worker can delete their recordings; the transcripts stay as their answers. Captions are stand-ins until
 Amazon Transcribe is connected in milestone 5.
 
-<<<<<<< HEAD
 ## Staff hiring: custom role interviews (`src/lib/hiring/`, `/rto/hiring`, `/apply/[token]`)
 
 For the RTO's own job openings, such as an office administrator. Not part of the worker flow.
@@ -135,7 +134,7 @@ For the RTO's own job openings, such as an office administrator. Not part of the
   aid; staff record the decision. Clip views and candidate views are audit-logged.
 - Retention: answers and recordings are deleted `retainDays` (default 180) after submitting. Schedule
   `POST /api/cron/purge-candidates` daily with `Authorization: Bearer $CRON_SECRET`.
-=======
+
 ## Upskill nudges: free and paid courses
 
 Workers see suggested courses on a Training card on the home screen and at `/worker/courses`. Suggestions come from credentials that are expiring or lapsed, then from skills that open shifts ask for and the worker doesn't have yet (`src/lib/upskill.ts`).
@@ -149,7 +148,6 @@ Training is free for active workers. "Active" means completed shifts in a rollin
 | Core team | 10+ shifts | As above, plus a discount (default 20%) on accredited units |
 
 The window, thresholds and discount are set by RTO staff at `/rto/courses`, with each change audited. Free places are taken straight away. Paid places are requests: nothing is charged in the app, and the campus confirms the place after taking payment its usual way. Check any accredited-unit discount against the RTO's fee and marketing policies, because the Standards for RTOs restrict inducements to enrol in accredited training.
->>>>>>> origin/main
 
 ## Shift alerts and urgent fill (`src/lib/shift-alerts.ts`)
 
@@ -163,3 +161,13 @@ The window, thresholds and discount are set by RTO staff at `/rto/courses`, with
   instant, so two people can never both get it. The facility can widen the range; nobody is alerted twice.
 - The worker app refreshes itself every 30 seconds, and a facility's shift page every 15 seconds while an urgent alert is out, so new alerts and fills show up without a reload.
 - Email is optional (`SMTP_URL`, `MAIL_FROM`). Web push and SMS are the next steps.
+
+## Guide and What's new (`/rto/guide`, `src/content/guide.ts`)
+
+A plain-language manual for RTO staff: every module and feature (what it is, who uses it, where to find it, and whether
+it is live, live with a stand-in, or coming next), plus a dated "What's new" list. Everything comes from one data file,
+`src/content/guide.ts`.
+
+**Every pull request that adds, changes or removes something people can see or use must update that file:** add a
+`WHATS_NEW` entry at the top (Sydney date) and add or edit the feature under its module. `src/content/guide.test.ts`
+checks the dates are newest first, module ids match, and every link opens a real RTO page.
