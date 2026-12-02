@@ -36,23 +36,8 @@ else
   [[ $apikey == sk-ant-* ]] || echo "Note: that doesn't look like an Anthropic key (they start with sk-ant-). You can fix it later in deploy/.env."
 fi
 
-echo
-echo "Hiring panel logins for the staff pages. Enter an empty username when done."
-users=""
-while true; do
-  read -rp "Username (e.g. a first name): " u
-  [[ -z $u ]] && break
-  [[ $u =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Letters, numbers, dots, dashes only."; continue; }
-  read -rsp "Password for $u (12+ characters): " p1; echo
-  read -rsp "Repeat it: " p2; echo
-  [[ $p1 == "$p2" ]] || { echo "Didn't match, try again."; continue; }
-  (( ${#p1} >= 12 )) || { echo "Too short, try again."; continue; }
-  line=$(printf '%s\n' "$p1" | docker run -i --rm httpd:2.4-alpine htpasswd -niB -C 12 "$u" | tr -d '\r\n')
-  users=${users:+$users,}$line
-done
-[[ -n $users ]] || { echo "At least one panel login is needed."; exit 1; }
-
 umask 077
+prev=$( [[ -f $OUT ]] && cat "$OUT" || true )
 cat > "$OUT" <<EOF
 SITE_DOMAIN=$domain
 POSTGRES_PASSWORD=$dbpass
@@ -62,12 +47,13 @@ ANTHROPIC_API_KEY=$apikey
 DATA_LOCATION=$location
 TRAEFIK_ENTRYPOINT=$ep
 TRAEFIK_CERTRESOLVER=$cr
-STAFF_USERS='$users'
 EOF
+# Keep any other settings added by hand (backups, maps), except the retired panel logins.
+while IFS= read -r line; do
+  key=${line%%=*}
+  if [[ $line =~ ^[A-Z_]+= && $key != STAFF_USERS ]] && ! grep -q "^$key=" "$OUT"; then printf '%s\n' "$line" >> "$OUT"; fi
+done <<< "$prev"
 chmod 600 "$OUT"
 echo "Saved deploy/.env (readable by root only)."
-if [[ -z $ep ]]; then
-  # The Caddy setup reads panel logins from deploy/staff_users, one "user hash" per line.
-  printf '%s\n' "$users" | tr ',' '\n' | sed 's/:/ /' > deploy/staff_users
-  chmod 600 deploy/staff_users
-fi
+echo "Next, make your own staff sign-in (see deploy/README.md):"
+echo "  bash deploy/compose.sh exec app npm run -s staff -- add you@example.com \"Your Name\" --admin"

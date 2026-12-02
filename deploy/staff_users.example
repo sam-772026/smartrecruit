@@ -1,4 +1,0 @@
-# One line per hiring panel member: <username> <bcrypt hash>
-# Make a hash with: docker run --rm caddy:2 caddy hash-password --plaintext 'their-long-password'
-# Copy this file to deploy/staff_users (never commit the real one).
-alex $2a$14$REPLACE_WITH_HASH

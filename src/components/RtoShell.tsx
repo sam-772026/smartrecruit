@@ -1,3 +1,4 @@
+import { getStaff } from "@/lib/staff";
 import { StaffShell, type NavItem } from "./StaffShell";
 
 export const RTO_NAV: NavItem[] = [
@@ -11,9 +12,15 @@ export const RTO_NAV: NavItem[] = [
   { href: "/rto/hiring", label: "Staff hiring", icon: "users", section: "Team" },
 ];
 
-export function RtoShell({ children }: { children: React.ReactNode }) {
+const ADMIN_NAV: NavItem[] = [
+  { href: "/rto/team", label: "Staff accounts", icon: "shield", section: "Admin" },
+  { href: "/rto/activity", label: "Activity log", icon: "list", section: "Admin" },
+];
+
+export async function RtoShell({ children }: { children: React.ReactNode }) {
+  const me = await getStaff();
   return (
-    <StaffShell title="Western Sydney campus" subtitle="RTO console" nav={RTO_NAV}>
+    <StaffShell title="Western Sydney campus" subtitle="RTO console" nav={me?.isAdmin ? [...RTO_NAV, ...ADMIN_NAV] : RTO_NAV}>
       {children}
     </StaffShell>
   );

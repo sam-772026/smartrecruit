@@ -40,21 +40,12 @@ services:
       # Traefik reaches the app on this project's own network (works when Traefik uses host networking too).
       - traefik.docker.network=carematch_internal
       - traefik.http.services.carematch.loadbalancer.server.port=3000
-      # Candidate links are public.
-      - traefik.http.routers.carematch-public.rule=Host(`${SITE_DOMAIN}`) && (PathPrefix(`/apply`) || PathPrefix(`/api/apply`) || PathPrefix(`/_next`) || Path(`/favicon.ico`) || Path(`/manifest.webmanifest`))
-      - traefik.http.routers.carematch-public.priority=100
-      - traefik.http.routers.carematch-public.entrypoints=${TRAEFIK_ENTRYPOINT}
-      - traefik.http.routers.carematch-public.tls.certresolver=${TRAEFIK_CERTRESOLVER}
-      - traefik.http.routers.carematch-public.middlewares=carematch-headers
-      - traefik.http.routers.carematch-public.service=carematch
-      # Everything else (staff pages, scheduled-job URLs) needs a hiring panel password.
-      - traefik.http.routers.carematch-staff.rule=Host(`${SITE_DOMAIN}`)
-      - traefik.http.routers.carematch-staff.priority=10
-      - traefik.http.routers.carematch-staff.entrypoints=${TRAEFIK_ENTRYPOINT}
-      - traefik.http.routers.carematch-staff.tls.certresolver=${TRAEFIK_CERTRESOLVER}
-      - traefik.http.routers.carematch-staff.middlewares=carematch-auth,carematch-headers
-      - traefik.http.routers.carematch-staff.service=carematch
-      - traefik.http.middlewares.carematch-auth.basicauth.users=${STAFF_USERS}
+      # The app asks staff to sign in with their own accounts; candidate links stay open.
+      - traefik.http.routers.carematch.rule=Host(`${SITE_DOMAIN}`)
+      - traefik.http.routers.carematch.entrypoints=${TRAEFIK_ENTRYPOINT}
+      - traefik.http.routers.carematch.tls.certresolver=${TRAEFIK_CERTRESOLVER}
+      - traefik.http.routers.carematch.middlewares=carematch-headers
+      - traefik.http.routers.carematch.service=carematch
       - traefik.http.middlewares.carematch-headers.headers.stsSeconds=31536000
       - traefik.http.middlewares.carematch-headers.headers.contentTypeNosniff=true
       - traefik.http.middlewares.carematch-headers.headers.frameDeny=true
