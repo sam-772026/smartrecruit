@@ -11,6 +11,10 @@ export interface RoleQuestion {
   text: string;
   /** What a strong answer covers. Shown to the scorer and to staff, never to the candidate. */
   lookFor: string[];
+  /** Optional example of a strong answer, written by staff. Never shown to the candidate. */
+  modelAnswer?: string;
+  /** Ids of the criteria this question gives evidence for. Used by the answer guide scorer. */
+  criteria?: string[];
 }
 
 export interface Criterion {
@@ -59,6 +63,9 @@ export const OFFICE_ADMIN_TEMPLATE: RoleDefinition = {
         "gives a sense of volume or pace",
         "data entry, records, scheduling or reception experience",
       ],
+      modelAnswer:
+        "For the last three years I've been the administration officer at a community college. Every day I used the student management system to enter enrolments, update records and print results, plus Outlook, Word and Excel for letters and reports. I handled around 40 enrolments a week, answered the phones and front desk, booked rooms and trainers, and kept the filing up to date.",
+      criteria: ["c-systems", "c-organisation"],
     },
     {
       id: "q-priorities",
@@ -70,6 +77,9 @@ export const OFFICE_ADMIN_TEMPLATE: RoleDefinition = {
         "asks a colleague for help if needed",
         "follows up the certificate and tells the student when they will hear back",
       ],
+      modelAnswer:
+        "I'd greet the student first, say I can see they're upset and that I'll look into it today, and ask them to take a seat for a minute. I'd let the phone go to voicemail and call back straight after. The 9:30 class can't be held up, so I'd print the assessment packs or ask a colleague to help with them. Then I'd check where the certificate is, give the student a clear answer or tell them when I'll call back, and return the missed call.",
+      criteria: ["c-organisation", "c-service"],
     },
     {
       id: "q-accuracy",
@@ -81,6 +91,9 @@ export const OFFICE_ADMIN_TEMPLATE: RoleDefinition = {
         "notes what was changed and why",
         "understands that wrong records cause problems for certificates and reporting",
       ],
+      modelAnswer:
+        "I wouldn't guess or change anything without checking. I'd contact the student, compare the details with their ID, and verify the USI through the USI registry before finalising the enrolment. I'd note in the record what I changed and why, because wrong details cause problems with certificates and government reporting.",
+      criteria: ["c-accuracy", "c-privacy"],
     },
     {
       id: "q-privacy",
@@ -92,6 +105,9 @@ export const OFFICE_ADMIN_TEMPLATE: RoleDefinition = {
         "offers a way forward, such as the student giving consent or calling themselves",
         "knows privacy obligations apply even when someone else pays",
       ],
+      modelAnswer:
+        "I'd politely explain that the student is an adult, so I can't share their attendance or results without the student's written consent, even though the parent pays the fees. I'd verify who I'm speaking with, and offer a way forward: the student can give consent in writing or call us themselves. That protects the student's privacy.",
+      criteria: ["c-privacy", "c-service"],
     },
     {
       id: "q-complaint",
@@ -103,6 +119,9 @@ export const OFFICE_ADMIN_TEMPLATE: RoleDefinition = {
         "passes it to the right manager and records the complaint",
         "keeps it confidential",
       ],
+      modelAnswer:
+        "I'd reply the same day, thank them for letting us know and say I understand they're upset, without taking sides or criticising the trainer. I wouldn't promise an outcome. I'd explain our complaints process and the timeframes, record the complaint, pass it to the right manager, and keep it confidential.",
+      criteria: ["c-service", "c-privacy", "c-writing"],
     },
     {
       id: "q-email",
@@ -114,6 +133,9 @@ export const OFFICE_ADMIN_TEMPLATE: RoleDefinition = {
         "tells them how to send it and who to contact",
         "friendly, professional tone",
       ],
+      modelAnswer:
+        "Subject: Placement paperwork due this Friday: first aid certificate needed\n\nHi Alex,\n\nThanks for sending your placement paperwork. Your first aid certificate is still missing, and it is due by this Friday. Unfortunately you can't start placement without it. Please email a copy to admin@college.edu.au or bring it to reception. If you have any questions, call me on 9000 0000.\n\nKind regards,\nSam, Student Administration",
+      criteria: ["c-writing", "c-service"],
     },
     {
       id: "q-mistake",
@@ -124,6 +146,9 @@ export const OFFICE_ADMIN_TEMPLATE: RoleDefinition = {
         "fixed it or told the right person quickly",
         "describes a change in how they work afterwards",
       ],
+      modelAnswer:
+        "In my last job I sent an invoice to the wrong client because I picked the wrong name from a list. As soon as I noticed, I told my manager, apologised to both clients and sent the right invoice the same day. Since then I always check the client name and the total against the booking before sending, and it hasn't happened again.",
+      criteria: ["c-ownership", "c-accuracy"],
     },
   ],
   criteria: [
@@ -273,7 +298,7 @@ const slug = (prefix: string, i: number) => `${prefix}-${i + 1}-${Math.random().
 export function parseRoleForm(input: {
   title: string;
   intro: string;
-  questions: { id?: string; text: string; lookFor: string }[];
+  questions: { id?: string; text: string; lookFor: string; modelAnswer?: string; criteria?: string[] }[];
   criteria: { id?: string; name: string; description: string; weight: string | number }[];
 }): { def: RoleDefinition; errors: string[] } {
   const errors: string[] = [];
@@ -286,6 +311,7 @@ export function parseRoleForm(input: {
       id: q.id?.trim() || slug("q", i),
       text: q.text.trim().slice(0, 800),
       lookFor: q.lookFor.split("\n").map((l) => l.replace(/^[-•*]\s*/, "").trim()).filter(Boolean).slice(0, 8),
+      ...guideFields(q.modelAnswer, q.criteria),
     }));
   if (questions.length < LIMITS.minQuestions || questions.length > LIMITS.maxQuestions) {
     errors.push(`Use between ${LIMITS.minQuestions} and ${LIMITS.maxQuestions} questions.`);
@@ -309,7 +335,51 @@ export function parseRoleForm(input: {
     errors.push(`Use between ${LIMITS.minCriteria} and ${LIMITS.maxCriteria} scoring criteria.`);
   }
   for (const c of criteria) if (!c.description) errors.push(`Describe what "${c.name}" means for this role.`);
+  // A question can only point at criteria that still exist.
+  const known = new Set(criteria.map((c) => c.id));
+  for (const q of questions) if (q.criteria) q.criteria = q.criteria.filter((id) => known.has(id));
   const ids = [...questions.map((q) => q.id), ...criteria.map((c) => c.id)];
   if (new Set(ids).size !== ids.length) errors.push("Two rows have the same id. Reload the page and try again.");
   return { def: { title, intro, questions, criteria }, errors };
+}
+
+// ---------- Answer guide ----------
+
+export const MAX_MODEL_ANSWER_CHARS = 3000;
+
+function guideFields(modelAnswer: string | undefined, criteria: string[] | undefined): Pick<RoleQuestion, "modelAnswer" | "criteria"> {
+  const m = (modelAnswer ?? "").trim().slice(0, MAX_MODEL_ANSWER_CHARS);
+  const c = [...new Set((criteria ?? []).map((x) => x.trim()).filter(Boolean))];
+  // An explicit blank is kept, so a cleared model answer stays cleared.
+  return { ...(modelAnswer !== undefined ? { modelAnswer: m } : {}), ...(criteria !== undefined ? { criteria: c } : {}) };
+}
+
+/**
+ * The model answer and the criteria a question gives evidence for. These only guide scoring and
+ * never change what the candidate sees, so staff can refine them even after candidates have started
+ * (then score again). Questions not in the form are left as they are.
+ */
+export function applyGuideEdits(def: Pick<RoleDefinition, "questions" | "criteria">, edits: { id: string; modelAnswer: string; criteria: string[] }[]): RoleQuestion[] {
+  const known = new Set(def.criteria.map((c) => c.id));
+  return def.questions.map((q) => {
+    const e = edits.find((x) => x.id === q.id);
+    if (!e) return q;
+    const { modelAnswer: _m, criteria: _c, ...rest } = q;
+    return { ...rest, ...guideFields(e.modelAnswer, e.criteria.filter((id) => known.has(id))) };
+  });
+}
+
+/**
+ * Roles made before the answer guide existed: questions that still match the office admin
+ * template pick up its model answer and criteria until staff write their own.
+ */
+export function withTemplateGuide(q: RoleQuestion, criteria: Criterion[]): RoleQuestion {
+  const t = OFFICE_ADMIN_TEMPLATE.questions.find((x) => x.id === q.id && x.text === q.text);
+  if (!t) return q;
+  const known = new Set(criteria.map((c) => c.id));
+  return {
+    ...q,
+    modelAnswer: q.modelAnswer ?? t.modelAnswer,
+    criteria: q.criteria ?? t.criteria?.filter((id) => known.has(id)),
+  };
 }

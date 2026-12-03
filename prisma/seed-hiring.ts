@@ -2,7 +2,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { OFFICE_ADMIN_TEMPLATE as T, roleBand, roleScore, type CandidateAnswer } from "../src/lib/hiring/rubric";
-import { stubRoleScorer } from "../src/lib/hiring/scorer";
+import { guideRoleScorer } from "../src/lib/hiring/scorer";
 
 const STRONG: Record<string, string> = {
   "q-experience": "For the last three years I've been the front office and enrolments officer at a community college. Every day I used our student management system for enrolments and attendance, Outlook and Excel for reporting, and a booking system for rooms. In peak enrolment weeks I processed around 60 enrolments and answered 80 or so calls and emails a day.",
@@ -43,9 +43,9 @@ export async function seedHiring(db: PrismaClient, now: Date) {
       tokenHash: createHash("sha256").update(`sample-candidate-link-${i}`).digest("hex"), answers, deleteAfter: days(190),
     };
     if (p.set) {
-      const result = await stubRoleScorer.score(T, answers);
+      const result = await guideRoleScorer.score(T, answers);
       await db.roleCandidate.create({
-        data: { ...base, tokenHash: null, status: "SCORED", consentAt: days(-2), submittedAt: days(-1), scoredAt: days(-1), result, score: roleScore(T.criteria, result), band: roleBand(T.criteria, result), provider: stubRoleScorer.name },
+        data: { ...base, tokenHash: null, status: "SCORED", consentAt: days(-2), submittedAt: days(-1), scoredAt: days(-1), result, score: roleScore(T.criteria, result), band: roleBand(T.criteria, result), provider: guideRoleScorer.name },
       });
     } else {
       await db.roleCandidate.create({ data: { ...base, status: p.partial ? "STARTED" : "INVITED", consentAt: p.partial ? days(-1) : null } });

@@ -6,7 +6,8 @@ import { requireSession } from "@/lib/session";
 import { fmtDay } from "@/lib/time";
 import { RtoShell } from "@/components/RtoShell";
 import { Button, Card, Pill, Progress, SectionTitle } from "@/components/ui";
-import { ROLE_BAND_LABELS, ROLE_BAND_TONES, WEIGHT_LABELS, type RoleBand } from "@/lib/hiring/rubric";
+import { ROLE_BAND_LABELS, ROLE_BAND_TONES, WEIGHT_LABELS, withTemplateGuide, type RoleBand } from "@/lib/hiring/rubric";
+import { GUIDE_SCORER } from "@/lib/hiring/scorer";
 import { candidateAnswers, candidateResult, roleDef } from "@/lib/hiring/store";
 import { decideAction, deleteCandidateAction, rescoreAction } from "../../../actions";
 import { Flash, field } from "../../../../_parts";
@@ -117,8 +118,14 @@ export default async function CandidatePage({ params, searchParams }: { params: 
                     )}
                     {qs && <p className="mt-1 text-xs text-muted">{qs.comment}</p>}
                     <details className="mt-1 text-xs text-muted">
-                      <summary className="cursor-pointer">What a strong answer covers</summary>
+                      <summary className="cursor-pointer">Answer guide</summary>
                       <ul className="mt-1 list-disc pl-4">{q.lookFor.map((l) => <li key={l}>{l}</li>)}</ul>
+                      {withTemplateGuide(q, def.criteria).modelAnswer?.trim() && (
+                        <>
+                          <p className="mt-2 font-medium">Model answer</p>
+                          <p className="mt-1 whitespace-pre-wrap">{withTemplateGuide(q, def.criteria).modelAnswer}</p>
+                        </>
+                      )}
                     </details>
                   </li>
                 );
@@ -158,9 +165,17 @@ export default async function CandidatePage({ params, searchParams }: { params: 
             <Card className="text-sm">
               <form action={rescoreAction}>
                 <input type="hidden" name="candidateId" value={c.id} />
-                <Button variant="secondary" className="w-full">{c.status === "SCORED" ? "Score again" : "Try AI scoring again"}</Button>
+                <Button variant="secondary" className="w-full">{c.status === "SCORED" ? "Score again" : "Try scoring again"}</Button>
               </form>
-              {c.provider && <p className="mt-2 text-xs text-muted">Scored by {c.provider === "stand-in" ? "the stand-in scorer (AI not switched on yet)" : c.provider}.</p>}
+              {c.provider && (
+                <p className="mt-2 text-xs text-muted">
+                  {c.provider === GUIDE_SCORER
+                    ? "Scored against your answer guide (key points and model answers), not AI. AI scoring takes over once it is switched on; score again then."
+                    : c.provider === "stand-in"
+                      ? "Scored by the old stand-in scorer. Score again to use your answer guide."
+                      : `Scored by AI (${c.provider}).`}
+                </p>
+              )}
             </Card>
           )}
           <Card className="text-sm">

@@ -6,8 +6,8 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/data";
 import { requireSession } from "@/lib/session";
 import { actorName } from "@/lib/staff";
-import { OFFICE_ADMIN_TEMPLATE, parseRoleForm } from "@/lib/hiring/rubric";
-import { deleteCandidate, inviteCandidate, reissueLink, roleLocked, scoreCandidate } from "@/lib/hiring/store";
+import { OFFICE_ADMIN_TEMPLATE, applyGuideEdits, parseRoleForm } from "@/lib/hiring/rubric";
+import { deleteCandidate, inviteCandidate, reissueLink, roleDef, roleLocked, scoreCandidate } from "@/lib/hiring/store";
 
 const go = (path: string, params: Record<string, string> = {}) => redirect(Object.keys(params).length ? `${path}?${new URLSearchParams(params)}` : path);
 
@@ -22,6 +22,16 @@ function rows(fd: FormData, prefix: string, keys: string[]) {
   for (let i = 0; i < 20; i++) {
     if (!fd.has(`${prefix}_${keys[0]}_${i}`)) continue;
     out.push(Object.fromEntries(keys.map((k) => [k, String(fd.get(`${prefix}_${k}_${i}`) ?? "")])));
+  }
+  return out;
+}
+
+/** Model answers and linked criteria, for every question row in the form. */
+function guideRows(fd: FormData) {
+  const out: { id: string; modelAnswer: string; criteria: string[] }[] = [];
+  for (let i = 0; i < 20; i++) {
+    if (!fd.has(`q_model_${i}`)) continue;
+    out.push({ id: String(fd.get(`q_id_${i}`) ?? ""), modelAnswer: String(fd.get(`q_model_${i}`) ?? ""), criteria: fd.getAll(`q_crit_${i}`).map(String) });
   }
   return out;
 }
@@ -49,13 +59,16 @@ export async function saveRole(fd: FormData) {
     const { def, errors } = parseRoleForm({
       title: String(fd.get("title") ?? ""),
       intro: String(fd.get("intro") ?? ""),
-      questions: rows(fd, "q", ["id", "text", "look"]).map((r) => ({ id: r.id, text: r.text, lookFor: r.look })),
+      questions: rows(fd, "q", ["id", "text", "look", "model"]).map((r, i) => ({ id: r.id, text: r.text, lookFor: r.look, modelAnswer: r.model, criteria: guideRows(fd)[i]?.criteria ?? [] })),
       criteria: rows(fd, "c", ["id", "name", "desc", "weight"]).map((r) => ({ id: r.id, name: r.name, description: r.desc, weight: r.weight })),
     });
     if (errors.length) go(`/rto/hiring/${id}/edit`, { error: errors.slice(0, 3).join(" ") });
     Object.assign(data, { title: def.title, intro: def.intro, questions: def.questions, criteria: def.criteria });
   } else {
     data.intro = String(fd.get("intro") ?? "").trim().slice(0, 1500);
+    // The answer guide only steers scoring, so it can still be refined.
+    const role = await db.hiringRole.findUniqueOrThrow({ where: { id } });
+    data.questions = applyGuideEdits(roleDef(role), guideRows(fd).filter((g) => g.id)) as object[];
   }
   await db.hiringRole.update({ where: { id }, data });
   await audit(who, "hiring.role.updated", `role:${id}`, { locked });
@@ -142,3 +155,14 @@ export async function deleteCandidateAction(fd: FormData) {
   go(`/rto/hiring/${c.roleId}`, { deleted: "1" });
 }
 
+
+/** Scores every submitted candidate again, for example after changing the answer guide or switching on AI. */
+export async function rescoreAllAction(fd: FormData) {
+  const s = await requireSession("rto");
+  const who = await actorName(`rto:${s.id}`);
+  const roleId = String(fd.get("roleId"));
+  const list = await db.roleCandidate.findMany({ where: { roleId, status: { in: ["SUBMITTED", "SCORED", "NEEDS_HUMAN"] } }, select: { id: true } });
+  for (const c of list) await scoreCandidate(c.id);
+  await audit(who, "hiring.role.rescored", `role:${roleId}`, { candidates: list.length });
+  go(`/rto/hiring/${roleId}`, { rescored: String(list.length) });
+}

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
 import { RtoShell } from "@/components/RtoShell";
 import { Button, Card, SectionTitle } from "@/components/ui";
-import { LIMITS, WEIGHT_LABELS } from "@/lib/hiring/rubric";
+import { LIMITS, MAX_MODEL_ANSWER_CHARS, WEIGHT_LABELS, withTemplateGuide } from "@/lib/hiring/rubric";
 import { roleDef, roleLocked } from "@/lib/hiring/store";
 import { copyRole, saveRole } from "../../actions";
 import { Flash, field } from "../../../_parts";
@@ -20,7 +20,7 @@ export default async function EditRolePage({ params, searchParams }: { params: P
   const def = roleDef(role);
   const locked = await roleLocked(id);
   // Two blank rows to add more, within the limits.
-  const qRows = [...def.questions, ...Array.from({ length: Math.min(2, LIMITS.maxQuestions - def.questions.length) }, () => null)];
+  const qRows = [...def.questions.map((q) => withTemplateGuide(q, def.criteria)), ...Array.from({ length: Math.min(2, LIMITS.maxQuestions - def.questions.length) }, () => null)];
   const cRows = [...def.criteria, ...Array.from({ length: Math.min(2, LIMITS.maxCriteria - def.criteria.length) }, () => null)];
 
   return (
@@ -31,11 +31,14 @@ export default async function EditRolePage({ params, searchParams }: { params: P
         {sp.new ? "This is a starting point for an office administrator. Edit anything, then save and open the role. " : ""}
         Every candidate gets the same questions so their scores can be compared. Blank rows are ignored.
       </p>
+      <p className="mb-4 text-sm text-muted">
+        <span className="font-medium text-ink">Answer guide.</span> Until AI scoring is switched on, each answer is checked against the key points and the model answer for its question, and each criterion is scored from the questions you tick under &ldquo;This question shows&rdquo;. Once AI is on, it uses the same guide.
+      </p>
       <div className="mb-4 space-y-2">
         {sp.error && <Flash tone="red">{sp.error}</Flash>}
         {locked && (
           <Flash tone="red">
-            Candidates have started this interview, so the questions and rubric are locked to keep scoring fair. You can still change the settings and the welcome text, or make a copy to change the questions.
+            Candidates have started this interview, so the questions and rubric are locked to keep scoring fair. You can still change the settings, the welcome text and the answer guide (model answers and what each question shows), then score everyone again. Make a copy to change the questions.
           </Flash>
         )}
       </div>
@@ -86,6 +89,24 @@ export default async function EditRolePage({ params, searchParams }: { params: P
                   <span className="font-medium">A strong answer covers</span> <span className="text-xs text-muted">(one per line, candidates don&apos;t see this)</span>
                   <textarea name={`q_look_${i}`} defaultValue={q?.lookFor.join("\n") ?? ""} rows={4} disabled={locked} className={field} />
                 </label>
+                <label className="block md:col-span-3">
+                  <span className="font-medium">Model answer</span> <span className="text-xs text-muted">(optional, candidates don&apos;t see this)</span>
+                  <textarea name={`q_model_${i}`} defaultValue={q?.modelAnswer ?? ""} rows={4} maxLength={MAX_MODEL_ANSWER_CHARS} placeholder="An example of a strong answer, in the words you'd hope to hear" className={field} />
+                </label>
+                <fieldset className="md:col-span-2">
+                  <legend className="font-medium">This question shows</legend>
+                  {def.criteria.length === 0 ? (
+                    <p className="text-xs text-muted">Save the rubric first, then link criteria here.</p>
+                  ) : (
+                    <div className="mt-1 space-y-1">
+                      {def.criteria.map((c) => (
+                        <label key={c.id} className="flex items-center gap-2 text-[13px]">
+                          <input type="checkbox" name={`q_crit_${i}`} value={c.id} defaultChecked={q?.criteria?.includes(c.id) ?? false} /> {c.name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </fieldset>
               </div>
             ))}
           </Card>
