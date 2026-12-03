@@ -126,6 +126,11 @@ For the RTO's own job openings, such as an office administrator. Not part of the
   contact for adjustments), agrees, then answers by typing or video. Video answers are transcribed and the candidate
   checks the text; only that text is scored. Until Amazon Transcribe is switched on, the candidate types a short version.
   Candidates can change answers before submitting, or withdraw and delete everything.
+- **Answer guide (no AI):** each question has "a strong answer covers" points, an optional model answer, and the criteria it
+  gives evidence for, all edited in Questions and rubric (the model answer and links stay editable after candidates start;
+  "Score everyone again" re-runs scoring). With no `ANTHROPIC_API_KEY` (or `AI_PROVIDER=stub`), `src/lib/hiring/guide-scorer.ts`
+  scores each answer by key-word coverage of the points and overlap with the model answer, and each criterion from its linked
+  questions. With a key, the AI is used and the model answer is given to it as an example of the standard expected.
 - Scoring uses the same `AI_PROVIDER` switch (`src/lib/hiring/scorer.ts`). The model gets only the answer text, never the
   video, name or email. Output: a score per question and per criterion with evidence, a summary, strengths, gaps,
   follow-up questions for the face-to-face, and a red flag (e.g. sharing private information). If the AI can't score,

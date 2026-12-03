@@ -11,9 +11,12 @@ import {
   roleBand,
   roleScore,
   withAnswer,
+  applyGuideEdits,
+  withTemplateGuide,
   type RoleResult,
 } from "./rubric";
-import { buildPrompt, stubRoleScorer } from "./scorer";
+import { checkAnswer, coversPoint, scoreAgainstGuide, stems } from "./guide-scorer";
+import { buildPrompt, guideRoleScorer } from "./scorer";
 
 const result = (scores: Record<string, number>, redFlag: string | null = null): RoleResult => ({
   answers: T.questions.map((q) => ({ questionId: q.id, score: 3, comment: "ok" })),
@@ -128,11 +131,76 @@ describe("scorer", () => {
     expect(system).toContain("c-privacy");
   });
 
-  it("stand-in scores every question and criterion and flags a privacy breach", async () => {
+  it("adds the model answer to the AI prompt as a guide", () => {
+    const answers = T.questions.map((q) => ({ questionId: q.id, answer: "fine answer here" }));
+    const { system, user } = buildPrompt(T, answers);
+    expect(user).toContain("<example_strong_answer>");
+    expect(system).toContain("not as wording to match");
+  });
+
+  it("answer guide scores every question and criterion and flags a privacy breach", async () => {
     const answers = T.questions.map((q) => ({ questionId: q.id, answer: q.id === "q-privacy" ? "I would just tell them the results since they pay." : q.lookFor.join(". ") }));
-    const r = normaliseResult(T, await stubRoleScorer.score(T, answers));
+    const r = normaliseResult(T, await guideRoleScorer.score(T, answers));
     expect(r.criteria).toHaveLength(T.criteria.length);
     expect(r.redFlag).toMatch(/private information/);
     expect(roleBand(T.criteria, r)).toBe("CHECK");
+  });
+});
+
+describe("answer guide scorer", () => {
+  const q = T.questions.find((x) => x.id === "q-privacy")!;
+  const role = (questions = T.questions) => ({ ...T, questions });
+  const answersFor = (text: (qq: (typeof T.questions)[number]) => string) => T.questions.map((qq) => ({ questionId: qq.id, answer: text(qq) }));
+
+  it("matches key words across word forms", () => {
+    expect(stems("Checking the details")).toEqual(["check", "detai"]);
+    expect(coversPoint("verifies identity before discussing anything", new Set(stems("I would verify their identity first")))).toBe(true);
+    expect(coversPoint("verifies identity before discussing anything", new Set(stems("I would read out the results")))).toBe(false);
+  });
+
+  it("gives the model answer a 4 and a vague answer a low score", () => {
+    expect(checkAnswer(q, q.modelAnswer!).score).toBe(4);
+    const vague = checkAnswer(q, "I would be polite and help them with whatever they need on the phone call.");
+    expect(vague.score).toBeLessThanOrEqual(2);
+    expect(vague.missed.length).toBeGreaterThan(2);
+    expect(checkAnswer(q, "No consent.").score).toBeLessThanOrEqual(2);
+  });
+
+  it("scores criteria from the questions linked to them", () => {
+    const r = scoreAgainstGuide(T, answersFor((qq) => (qq.criteria?.includes("c-privacy") ? qq.modelAnswer! : "I am not sure what I would do here to be honest.")));
+    const by = (id: string) => r.criteria.find((c) => c.criterionId === id)!;
+    expect(by("c-privacy").score).toBeGreaterThan(by("c-ownership").score);
+    expect(by("c-privacy").evidence).toMatch(/questions 3, 4 and 5/);
+    expect(r.followUpQuestions.length).toBeGreaterThanOrEqual(2);
+    expect(r.summary).toMatch(/not AI/);
+  });
+
+  it("puts model answers at the top band and leaves a red flag for consent-aware answers alone", () => {
+    const r = normaliseResult(T, scoreAgainstGuide(T, answersFor((qq) => qq.modelAnswer!)));
+    expect(r.redFlag).toBeNull();
+    expect(roleBand(T.criteria, r)).toBe("STRONG");
+  });
+
+  it("works for questions with no model answer or linked criteria", () => {
+    const bare = T.questions.map((qq) => ({ id: `${qq.id}-x`, text: qq.text, lookFor: qq.lookFor }));
+    const r = scoreAgainstGuide(role(bare), bare.map((qq) => ({ questionId: qq.id, answer: qq.lookFor.join(". ") })));
+    expect(r.answers.every((a) => a.score >= 3)).toBe(true);
+    expect(r.criteria[0].evidence).toMatch(/No question is linked/);
+  });
+
+  it("fills the guide from the template for older roles, but keeps a cleared model answer cleared", () => {
+    const { modelAnswer: _m, criteria: _c, ...old } = q;
+    expect(withTemplateGuide(old, T.criteria).modelAnswer).toBe(q.modelAnswer);
+    expect(withTemplateGuide({ ...old, modelAnswer: "" }, T.criteria).modelAnswer).toBe("");
+    expect(withTemplateGuide({ ...old, text: "Changed question" }, T.criteria).modelAnswer).toBeUndefined();
+  });
+
+  it("lets staff edit the guide without touching the questions", () => {
+    const qs = applyGuideEdits(T, [{ id: q.id, modelAnswer: "  New model  ", criteria: ["c-privacy", "made-up"] }]);
+    const edited = qs.find((x) => x.id === q.id)!;
+    expect(edited.modelAnswer).toBe("New model");
+    expect(edited.criteria).toEqual(["c-privacy"]);
+    expect(edited.text).toBe(q.text);
+    expect(qs.find((x) => x.id === "q-email")).toEqual(T.questions.find((x) => x.id === "q-email"));
   });
 });

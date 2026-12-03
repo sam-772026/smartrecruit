@@ -79,8 +79,15 @@ export default async function ApplyPage({ params, searchParams }: { params: Prom
         <Card className="space-y-2 text-sm text-muted">
           <p className="font-semibold text-ink">How your answers are used</p>
           <ul className="list-disc space-y-1 pl-4">
-            <li>Our hiring team reads your answers. An AI tool also scores the words against the same checklist for every candidate, to help us read consistently.</li>
-            <li>Only your words are assessed. If you record a video, we never assess your face, voice, accent, appearance or manner, and the AI never receives the video, your name or your email.</li>
+            {notice.ai ? (
+              <li>Our hiring team reads your answers. An AI tool also scores the words against the same checklist for every candidate, to help us read consistently.</li>
+            ) : (
+              <li>Our hiring team reads your answers. Our system also checks the words against the same checklist for every candidate, to help us read consistently.</li>
+            )}
+            <li>
+              Only your words are assessed. If you record a video, we never assess your face, voice, accent, appearance or manner
+              {notice.ai ? ", and the AI never receives the video, your name or your email." : "."}
+            </li>
             {notice.aiOffshore && (
               <li>To score them, the text of your answers (not your name, email or any video) is sent to our AI provider, Anthropic, which may process it outside Australia.</li>
             )}

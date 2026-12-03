@@ -7,7 +7,8 @@ import { RtoShell } from "@/components/RtoShell";
 import { buttonClass, Button, Card, Pill, SectionTitle } from "@/components/ui";
 import { ROLE_BAND_LABELS, ROLE_BAND_TONES, rankCandidates, type RoleBand } from "@/lib/hiring/rubric";
 import { applyUrl, candidateAnswers, candidateResult, roleDef } from "@/lib/hiring/store";
-import { inviteAction, reissueAction, setRoleOpen } from "../actions";
+import { GUIDE_SCORER, getRoleScorer } from "@/lib/hiring/scorer";
+import { inviteAction, reissueAction, rescoreAllAction, setRoleOpen } from "../actions";
 import { Flash, field } from "../../_parts";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ export default async function RolePage({ params, searchParams }: { params: Promi
   const scored = ranked.filter((c) => c.status === "SCORED" || c.status === "NEEDS_HUMAN");
   const pending = ranked.filter((c) => c.status !== "SCORED" && c.status !== "NEEDS_HUMAN");
   const now = new Date();
+  const usingGuide = getRoleScorer().name === GUIDE_SCORER;
 
   return (
     <RtoShell>
@@ -64,6 +66,7 @@ export default async function RolePage({ params, searchParams }: { params: Promi
           {sp.error && <Flash tone="red">{sp.error}</Flash>}
           {sp.saved && <Flash tone="green">Saved.</Flash>}
           {sp.deleted && <Flash tone="green">Candidate and all their answers deleted.</Flash>}
+          {sp.rescored && <Flash tone="green">Scored {sp.rescored} candidate{sp.rescored === "1" ? "" : "s"} again.</Flash>}
           <Card>
             <SectionTitle>Invite a shortlisted candidate</SectionTitle>
             {role.status !== "OPEN" ? (
@@ -79,9 +82,24 @@ export default async function RolePage({ params, searchParams }: { params: Promi
           </Card>
           <Card className="text-xs text-muted">
             <p className="font-semibold text-ink">How scoring works</p>
-            <p className="mt-1">
-              AI reads only the words of each answer (typed, or the transcript the candidate checked) and scores them against your rubric. It never sees faces, voices, names or emails. Bands are a sorting aid: a person decides who goes through.
+            {usingGuide ? (
+              <p className="mt-1">
+                AI scoring isn&apos;t switched on yet, so each answer is checked against your answer guide: the key points and model answer for each question. It matches key words, so read the answers before deciding. Only the words are scored (typed, or the version of a spoken answer the candidate typed). Bands are a sorting aid: a person decides who goes through.
+              </p>
+            ) : (
+              <p className="mt-1">
+                AI reads only the words of each answer (typed, or the transcript the candidate checked) and scores them against your rubric and answer guide. It never sees faces, voices, names or emails. Bands are a sorting aid: a person decides who goes through.
+              </p>
+            )}
+            <p className="mt-2">
+              <Link href={`/rto/hiring/${role.id}/edit`} className="text-accent-ink">Edit the answer guide</Link>
             </p>
+            {scored.length > 0 && (
+              <form action={rescoreAllAction} className="mt-3">
+                <input type="hidden" name="roleId" value={role.id} />
+                <Button variant="secondary" className="w-full">Score everyone again</Button>
+              </form>
+            )}
           </Card>
         </div>
 
