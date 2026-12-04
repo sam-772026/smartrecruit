@@ -12,6 +12,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed-courses": "tsx prisma/seed-courses.ts",
     "staff": "tsx prisma/staff.ts",
+    "clear-sample": "tsx prisma/clear-sample.ts",
     "db:reset": "prisma db push && tsx prisma/seed.ts",
     "demo:data": "tsx demo/export-data.ts",
     "demo:build": "node demo/build.mjs"

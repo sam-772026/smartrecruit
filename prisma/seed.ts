@@ -14,6 +14,7 @@ import { openTask } from "../src/lib/review";
 import { COURSES } from "./courses";
 import { QUESTIONS, VIDEO_PROMPTS, SAMPLE_ANSWERS, SAMPLE_TRANSCRIPTS, interviewBand, interviewScore, reviewReason, type InterviewRole } from "../src/lib/ai/rubric";
 import { seedHiring } from "./seed-hiring";
+import { SAMPLE_COHORTS, SAMPLE_FACILITIES, SAMPLE_REFRESHER_LOCATION, SAMPLE_WORKERS, sampleDataAllowed, sampleWorkerEmail } from "../src/lib/sample-data";
 
 
 const db = new PrismaClient();
@@ -124,6 +125,14 @@ const workers: Seed[] = [
 
 
 async function main() {
+  // This wipes every person, shift and candidate. On a server, only the demo site may run it.
+  if (!sampleDataAllowed(process.env)) {
+    throw new Error("Refusing to load sample data: this is a live server and it would delete real records. Use the demo site (deploy/demo.sh reset) instead.");
+  }
+  // The live site's sample-data clear finds these records by name, so the two must match.
+  const listed = new Map(SAMPLE_WORKERS.map((w) => [w.key, w.name]));
+  for (const w of workers) if (listed.get(w.key) !== w.name) throw new Error(`Add ${w.key} (${w.name}) to SAMPLE_WORKERS in src/lib/sample-data.ts`);
+
   await db.auditEvent.deleteMany();
   await db.courseEnrolment.deleteMany();
   await db.course.deleteMany();
@@ -145,20 +154,20 @@ async function main() {
   await db.cohort.deleteMany();
 
   const cert3 = await db.cohort.create({
-    data: { course: "CHC33021 Certificate III in Individual Support", intake: "2026 T2", breakStart: at(20, 0), breakEnd: at(62, 0) },
+    data: { ...SAMPLE_COHORTS[0], breakStart: at(20, 0), breakEnd: at(62, 0) },
   });
-  const cert4 = await db.cohort.create({ data: { course: "CHC43121 Certificate IV in Disability Support", intake: "2026 T1" } });
+  const cert4 = await db.cohort.create({ data: SAMPLE_COHORTS[1] });
 
-  const banksia = await db.facility.create({ data: { name: "Banksia Gardens Aged Care", setting: "AGED_CARE", suburb: "Parramatta", lat: -33.815, lng: 151.0, residentLanguages: ["Greek", "Arabic", "Italian"], culturalNeeds: ["greek-orthodox", "halal"] } });
-  const riverside = await db.facility.create({ data: { name: "Riverside SIL Homes", setting: "NDIS", suburb: "Penrith", lat: -33.75, lng: 150.69, residentLanguages: ["Samoan", "Tongan"], culturalNeeds: ["pacific-islander", "first-nations"] } });
-  const westmead = await db.facility.create({ data: { name: "Westmead Community Care", setting: "COMMUNITY", suburb: "Westmead", lat: -33.806, lng: 150.988, residentLanguages: ["Vietnamese", "Mandarin", "Cantonese"], culturalNeeds: ["chinese-customs"] } });
+  const banksia = await db.facility.create({ data: { name: SAMPLE_FACILITIES[0], setting: "AGED_CARE", suburb: "Parramatta", lat: -33.815, lng: 151.0, residentLanguages: ["Greek", "Arabic", "Italian"], culturalNeeds: ["greek-orthodox", "halal"] } });
+  const riverside = await db.facility.create({ data: { name: SAMPLE_FACILITIES[1], setting: "NDIS", suburb: "Penrith", lat: -33.75, lng: 150.69, residentLanguages: ["Samoan", "Tongan"], culturalNeeds: ["pacific-islander", "first-nations"] } });
+  const westmead = await db.facility.create({ data: { name: SAMPLE_FACILITIES[2], setting: "COMMUNITY", suburb: "Westmead", lat: -33.806, lng: 150.988, residentLanguages: ["Vietnamese", "Mandarin", "Cantonese"], culturalNeeds: ["chinese-customs"] } });
 
   const ids: Record<string, string> = {};
   for (const w of workers) {
     const created = await db.worker.create({
       data: {
         name: w.name,
-        email: `${w.key}@example.com`,
+        email: sampleWorkerEmail(w.key),
         phone: "0400 000 000",
         studentId: `S${(1000 + workers.indexOf(w)).toString()}`,
         cohortId: w.cohort === "cert3" ? cert3.id : cert4.id,
@@ -293,7 +302,7 @@ async function main() {
   });
 
   // Refresher courses at the campus.
-  const campus = "Parramatta campus, Level 2, 10 Smith St";
+  const campus = SAMPLE_REFRESHER_LOCATION;
   for (const [type, day] of [["CPR", 5], ["CPR", 12], ["CPR", 26], ["FIRST_AID", 8], ["FIRST_AID", 22]] as const) {
     await db.refresherSession.create({
       data: { credentialType: type, startsAt: at(day, type === "CPR" ? 9 : 8), endsAt: at(day, type === "CPR" ? 13 : 16), location: campus, capacity: 12 },

@@ -3,6 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { OFFICE_ADMIN_TEMPLATE as T, roleBand, roleScore, type CandidateAnswer } from "../src/lib/hiring/rubric";
 import { guideRoleScorer } from "../src/lib/hiring/scorer";
+import { SAMPLE_ACTOR } from "../src/lib/sample-data";
 
 const STRONG: Record<string, string> = {
   "q-experience": "For the last three years I've been the front office and enrolments officer at a community college. Every day I used our student management system for enrolments and attendance, Outlook and Excel for reporting, and a booking system for rooms. In peak enrolment weeks I processed around 60 enrolments and answered 80 or so calls and emails a day.",
@@ -27,7 +28,7 @@ const WEAKER: Record<string, string> = {
 export async function seedHiring(db: PrismaClient, now: Date) {
   await db.hiringRole.deleteMany();
   const role = await db.hiringRole.create({
-    data: { title: T.title, intro: T.intro, questions: T.questions as object[], criteria: T.criteria as object[], contactEmail: "admin@example.edu.au", createdBy: "rto:seed", status: "OPEN" },
+    data: { title: T.title, intro: T.intro, questions: T.questions as object[], criteria: T.criteria as object[], contactEmail: "admin@example.edu.au", createdBy: SAMPLE_ACTOR, status: "OPEN" },
   });
   const days = (n: number) => new Date(now.getTime() + n * 86_400_000);
   const people: { name: string; email: string; set?: Record<string, string>; partial?: number }[] = [
@@ -39,7 +40,7 @@ export async function seedHiring(db: PrismaClient, now: Date) {
   for (const [i, p] of people.entries()) {
     const answers: CandidateAnswer[] = p.set ? T.questions.map((q) => ({ questionId: q.id, answer: p.set![q.id] })) : p.partial ? T.questions.slice(0, p.partial).map((q) => ({ questionId: q.id, answer: STRONG[q.id] })) : [];
     const base = {
-      roleId: role.id, name: p.name, email: p.email, invitedBy: "rto:seed", linkIssuedAt: days(-3), expiresAt: days(11),
+      roleId: role.id, name: p.name, email: p.email, invitedBy: SAMPLE_ACTOR, linkIssuedAt: days(-3), expiresAt: days(11),
       tokenHash: createHash("sha256").update(`sample-candidate-link-${i}`).digest("hex"), answers, deleteAfter: days(190),
     };
     if (p.set) {
