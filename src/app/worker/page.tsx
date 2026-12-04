@@ -467,6 +467,7 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
                   detail={`${worker.languages.length ? worker.languages.join(", ") : "Not added"}${worker.culturalKnowledge.length > 0 ? ` · ${worker.culturalKnowledge.map((k) => CULTURE_TAGS[k] ?? k).join(", ")}` : ""}`}
                 />
                 <MeLink href="/worker/alerts" icon="bell" label="Alerts" detail={unread ? `${unread} unread` : "All read"} />
+                <MeLink href="/worker/privacy" icon="shield" label="Your privacy" detail={worker.privacyConsentAt ? `Agreed ${fmtDay(worker.privacyConsentAt)}` : undefined} />
               </Card>
             </section>
             <form action={signOut}>

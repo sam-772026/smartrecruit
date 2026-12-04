@@ -5,6 +5,7 @@
 import { CREDENTIAL_LABELS } from "../src/lib/compliance";
 import { PrismaClient, type CredentialType, type Role, type VisaType, type PipelineStage } from "@prisma/client";
 import { sydneyAt } from "../src/lib/time";
+import { PRIVACY_VERSION } from "../src/content/privacy";
 import { stubProvider } from "../src/lib/ai/stub";
 import { createHash } from "node:crypto";
 import { runExpiryAlerts } from "../src/lib/alerts-job";
@@ -174,6 +175,8 @@ async function main() {
         interviewDone: w.interview,
         videoIntroDone: w.video,
         graduatedAt: w.gradDaysAgo != null ? days(-w.gradDaysAgo) : null,
+        // Newer students haven't opened the app yet, so they see the privacy notice first.
+        ...(w.stage === "ENROLLED" || w.stage === "PLACEMENT" ? {} : { privacyConsentAt: days(-30), privacyConsentVersion: PRIVACY_VERSION }),
         credentials: {
           create: w.creds.map(([type, status, exp]) => ({
             type,
