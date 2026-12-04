@@ -177,7 +177,7 @@ describe("check records from the in-house system", () => {
   });
 
   it("rejects files without the columns it needs", () => {
-    expect(parseCheckRecords("Name,Expiry\nA,01/01/2027").errors[0].message).toMatch(/student ID/);
+    expect(parseCheckRecords("Expiry\n01/01/2027").errors[0].message).toMatch(/student ID, email or name/);
     expect(parseCheckRecords("Student ID,Expiry\nS1,01/01/2027").errors[0].message).toMatch(/which check/);
   });
 });

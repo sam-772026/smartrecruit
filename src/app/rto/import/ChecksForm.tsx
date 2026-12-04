@@ -1,8 +1,10 @@
 "use client";
 import { useActionState, useState } from "react";
-import { Button, Card, Pill, fieldClass } from "@/components/ui";
+import { Button, Card, Notice, Pill, fieldClass, textareaClass } from "@/components/ui";
 import { SAMPLE_CHECKS_CSV } from "@/lib/integrations/sample-import";
+import { CHECK_FIELDS } from "@/lib/integrations/checks-import";
 import { checksAction, type ChecksState } from "./actions";
+import { ColumnPicker, ProblemList, useRemembered } from "./ImportParts";
 
 const ACTION = {
   "add-verified": ["green", "Add as verified"],
@@ -17,6 +19,7 @@ const field = fieldClass;
 export function ChecksForm() {
   const [state, action, pending] = useActionState<ChecksState, FormData>(checksAction, { step: "idle" });
   const [text, setText] = useState("");
+  const remembered = useRemembered("checks");
 
   if (state.step === "done") {
     return (
@@ -31,19 +34,44 @@ export function ChecksForm() {
     );
   }
 
-  if (state.step === "preview") {
-    const changes = state.rows.filter((r) => r.action.startsWith("add")).length;
+  if (state.step === "map") {
     return (
       <div className="space-y-4">
+        <Notice tone="amber">{state.error}</Notice>
+        <ColumnPicker source="checks" fields={CHECK_FIELDS} headers={state.headers} columns={state.columns} missing={state.missing} text={state.text} action={action} pending={pending} open />
+        <a href="/rto/import?source=checks" className="inline-block rounded-control px-4 py-2 text-sm text-muted hover:bg-surface">Start again</a>
+      </div>
+    );
+  }
+
+  if (state.step === "preview") {
+    const changes = state.rows.filter((r) => r.action.startsWith("add")).length;
+    const allColumns = Object.fromEntries(CHECK_FIELDS.map((f) => [f.key, state.columns[f.key] ?? -1]));
+    const unmatched = state.rows.filter((r) => r.action === "no-student").map((r) => ({
+      line: r.line,
+      message: r.note ?? `No CareMatch student matches ${[r.studentId, r.fileName].filter(Boolean).join(", ") || "this row"}. Import them from VETtrak first, or add their student ID or email to this file.`,
+    }));
+    const byName = state.rows.filter((r) => r.matchedBy === "name" && r.action.startsWith("add")).length;
+    return (
+      <div className="space-y-4">
+        <ColumnPicker source="checks" fields={CHECK_FIELDS} headers={state.headers} columns={state.columns} missing={state.missing} text={state.text} action={action} pending={pending} open={false} />
         <Card>
-          <p className="text-sm text-muted">Read {state.rows.length} checks. <strong>{changes}</strong> will be added. Nothing has been saved yet.</p>
+          <p className="text-sm text-muted">
+            Read {state.rows.length} checks. <strong>{changes}</strong> will be added. Nothing has been saved yet.
+            {byName > 0 && ` ${byName} ${byName === 1 ? "was" : "were"} matched to a student by name only, so check those before adding.`}
+          </p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-muted"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Check</th><th className="pr-3">Reference</th><th className="pr-3">Expiry</th><th>What happens</th></tr></thead>
               <tbody>
                 {state.rows.map((r) => (
                   <tr key={r.line} className="border-t border-line align-top">
-                    <td className="py-2 pr-3"><div className="font-medium">{r.name || "Unknown"}</div><div className="text-xs text-muted">{r.studentId}</div></td>
+                    <td className="py-2 pr-3">
+                      <div className="font-medium">{r.matchedName ?? (r.fileName || "Unknown")}</div>
+                      <div className="text-xs text-muted">{[r.studentId, r.matchedName && r.fileName && r.fileName !== r.matchedName ? `“${r.fileName}” in file` : ""].filter(Boolean).join(" · ")}</div>
+                      {r.matchedBy === "name" && <div className="mt-0.5"><Pill tone="amber">Matched by name</Pill></div>}
+                      {r.matchedBy === "email" && <div className="text-xs text-muted">Matched by email</div>}
+                    </td>
                     <td className="pr-3 pt-2">{r.check}</td>
                     <td className="pr-3 pt-2 font-mono text-xs">{r.number ?? ""}</td>
                     <td className="pr-3 pt-2 text-xs">{r.expiresAt ?? "None"}</td>
@@ -54,17 +82,15 @@ export function ChecksForm() {
             </table>
           </div>
         </Card>
-        {(state.errors.length > 0 || state.untracked.length > 0) && (
-          <Card className="border-warn/25 bg-warn-soft text-sm">
-            <p className="font-semibold">Not imported</p>
-            <ul className="mt-1 list-disc pl-5">
-              {state.untracked.map((u) => <li key={u.name}>{u.name}: {u.rows} {u.rows === 1 ? "row" : "rows"}. CareMatch doesn&apos;t track this yet.</li>)}
-              {state.errors.map((e, i) => <li key={i}>Line {e.line}: {e.message}</li>)}
-            </ul>
-          </Card>
-        )}
+        <ProblemList
+          title="Not imported"
+          problems={[...unmatched, ...state.errors].sort((a, b) => a.line - b.line)}
+          filename="carematch-check-import-problems.csv"
+          extra={state.untracked.length > 0 ? state.untracked.map((u) => <li key={u.name}>{u.name}: {u.rows} {u.rows === 1 ? "row" : "rows"}. CareMatch doesn&apos;t track this yet.</li>) : undefined}
+        />
         <form action={action} className="flex gap-2">
           <input type="hidden" name="text" value={state.text} />
+          <input type="hidden" name="columns" value={JSON.stringify(allColumns)} />
           <input type="hidden" name="intent" value="apply" />
           <Button disabled={pending || changes === 0}>{pending ? "Adding…" : `Add ${changes} ${changes === 1 ? "check" : "checks"}`}</Button>
           <a href="/rto/import?source=checks" className="rounded-control px-4 py-2 text-sm text-muted hover:bg-surface">Start again</a>
@@ -76,6 +102,7 @@ export function ChecksForm() {
   return (
     <Card>
       <form action={action} className="space-y-3 text-sm">
+        <input type="hidden" name="remembered" value={remembered} />
         {state.error && <p className="rounded-control border border-bad/25 bg-bad-soft px-3 py-2 text-ink">{state.error}</p>}
         <label className="block">
           <span className="font-medium">CSV export from your in-house records system</span>
@@ -83,7 +110,7 @@ export function ChecksForm() {
         </label>
         <label className="block">
           <span className="font-medium">Or paste the rows</span>
-          <textarea name="text" rows={8} value={text} onChange={(e) => setText(e.target.value)} className={`${field} font-mono text-xs`} placeholder="Student ID,Student,Check,Reference,Issued,Expiry" />
+          <textarea name="text" rows={8} value={text} onChange={(e) => setText(e.target.value)} className={`${textareaClass} font-mono text-xs`} placeholder="Student ID,Email,Student name,Check,Reference,Issue date,Expiry date" />
         </label>
         <div className="flex flex-wrap gap-2">
           <Button disabled={pending}>{pending ? "Reading…" : "Preview checks"}</Button>
