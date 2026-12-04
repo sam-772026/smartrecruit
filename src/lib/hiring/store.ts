@@ -6,6 +6,8 @@ import { audit } from "../data";
 import { AiUnavailableError } from "../ai/provider";
 import { removeVideoFile } from "../video-store";
 import { getRoleScorer } from "./scorer";
+import { privacyFacts } from "../privacy";
+import { CANDIDATE_CONSENT_STATEMENT, noticeVersion } from "@/content/privacy";
 import { roleBand, roleScore, withAnswer, type CandidateAnswer, type Criterion, type RoleDefinition, type RoleQuestion, type RoleResult } from "./rubric";
 
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -80,8 +82,9 @@ export async function openCandidate(token: string) {
 
 export async function giveConsent(c: RoleCandidate) {
   if (c.status !== "INVITED") return;
-  await db.roleCandidate.update({ where: { id: c.id }, data: { status: "STARTED", consentAt: new Date() } });
-  await audit(`candidate:${c.id}`, "hiring.candidate.consented", `candidate:${c.id}`);
+  const version = noticeVersion(privacyFacts());
+  await db.roleCandidate.update({ where: { id: c.id }, data: { status: "STARTED", consentAt: new Date(), consentVersion: version } });
+  await audit(`candidate:${c.id}`, "hiring.candidate.consented", `candidate:${c.id}`, { version, statement: CANDIDATE_CONSENT_STATEMENT });
 }
 
 export async function saveCandidateAnswer(c: RoleCandidate & { role: HiringRole }, questionId: string, text: string, clipId?: string) {
