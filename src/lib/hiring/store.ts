@@ -29,7 +29,7 @@ export function applyUrl(token: string) {
 }
 
 /** Creates the candidate and returns their private link token. Only its hash is stored. */
-export async function inviteCandidate(roleId: string, name: string, email: string, actor: string) {
+export async function inviteCandidate(roleId: string, name: string, email: string, actor: string, extra: { phone?: string | null; emailVerified?: boolean } = {}) {
   const role = await db.hiringRole.findUniqueOrThrow({ where: { id: roleId } });
   if (role.status !== "OPEN") throw new Error("This role is closed.");
   const token = randomBytes(24).toString("base64url");
@@ -37,13 +37,41 @@ export async function inviteCandidate(roleId: string, name: string, email: strin
   const c = await db.roleCandidate.create({
     data: {
       roleId, name, email, invitedBy: actor, tokenHash: hash(token), linkIssuedAt: now,
+      phone: extra.phone ?? null, emailVerifiedAt: extra.emailVerified ? now : null,
       expiresAt: new Date(now.getTime() + role.linkDays * 86_400_000),
       // Unfinished applications are cleared out too.
       deleteAfter: new Date(now.getTime() + (role.linkDays + role.retainDays) * 86_400_000),
     },
   });
-  await audit(actor, "hiring.candidate.invited", `candidate:${c.id}`, { roleId });
+  await audit(actor, extra.emailVerified ? "hiring.candidate.signed-up" : "hiring.candidate.invited", `candidate:${c.id}`, { roleId });
   return { candidate: c, token };
+}
+
+/**
+ * A candidate who confirmed their email through the role's sign-up link. Picks up their unfinished
+ * application if they have one (with a fresh link), or starts a new one. Returns null when there's
+ * nothing to continue and they only asked to continue.
+ */
+export async function candidateFromSignup(role: HiringRole, email: string, details: { name?: string; phone?: string | null; consent?: boolean }, startNew: boolean) {
+  const open = await db.roleCandidate.findFirst({ where: { roleId: role.id, email: { equals: email, mode: "insensitive" }, status: { in: ["INVITED", "STARTED"] } }, orderBy: { createdAt: "desc" } });
+  if (open) {
+    const token = await reissueLink(open.id, `candidate:${open.id}`);
+    await db.roleCandidate.update({ where: { id: open.id }, data: { emailVerifiedAt: new Date(), ...(details.phone && !open.phone ? { phone: details.phone } : {}) } });
+    if (open.status === "INVITED" && details.consent) await giveConsent(open);
+    return { token, resumed: true };
+  }
+  if (!startNew || !details.name) return null;
+  const { candidate, token } = await inviteCandidate(role.id, details.name, email, "sign-up link", { phone: details.phone, emailVerified: true });
+  if (details.consent) await giveConsent(candidate);
+  return { token, resumed: false };
+}
+
+export async function hasSubmitted(roleId: string, email: string) {
+  return (await db.roleCandidate.count({ where: { roleId, email: { equals: email, mode: "insensitive" }, status: { in: ["SUBMITTED", "SCORED", "NEEDS_HUMAN"] } } })) > 0;
+}
+
+export function shareUrl(code: string) {
+  return `${process.env.APP_URL ?? "http://localhost:3000"}/jobs/${code}`;
 }
 
 /** A new link replaces the old one, for a candidate who lost theirs or let it lapse. */

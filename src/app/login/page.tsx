@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getStaff } from "@/lib/staff";
 import { Icon } from "@/components/icons";
@@ -15,7 +16,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <h1 className="text-[26px] font-semibold tracking-tight">Staff sign-in</h1>
       <p className="mb-6 mt-1 text-sm text-muted">Use your own CareMatch account. Ask an admin if you don&apos;t have one yet.</p>
       <LoginForm next={next ?? ""} />
-      <p className="mt-8 text-xs text-faint">Candidates: please use the link in your invitation email instead.</p>
+      <div className="mt-8 space-y-1.5 text-xs text-faint">
+        <p>Students and graduates: <Link href="/join" className="font-medium text-muted underline">sign in here</Link>. Care providers: <Link href="/facility/login" className="font-medium text-muted underline">facility sign-in</Link>.</p>
+        <p>Job candidates: please use the link we sent you.</p>
+      </div>
     </main>
   );
 }

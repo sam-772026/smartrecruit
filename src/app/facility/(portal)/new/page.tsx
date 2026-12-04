@@ -5,7 +5,7 @@ import { SKILL_LABELS } from "@/lib/matching";
 import { sydneyAt } from "@/lib/time";
 import { Button, Card, fieldClass, textareaClass } from "@/components/ui";
 import { DEFAULT_URGENT_RADIUS_KM, URGENT_RADIUS_OPTIONS } from "@/lib/shift-alerts";
-import { postShift } from "../../actions";
+import { postShift } from "@/app/actions";
 
 const LANGUAGES = ["Arabic", "Cantonese", "Greek", "Hindi", "Italian", "Korean", "Mandarin", "Punjabi", "Tagalog", "Vietnamese"];
 
@@ -15,6 +15,14 @@ export default async function NewShift() {
   const roles = f.setting === "NDIS" ? (["DISABILITY_SUPPORT"] as const) : (["PERSONAL_CARE", "DISABILITY_SUPPORT"] as const);
   const tomorrow = sydneyAt(new Date(), 1, 12).toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" });
   const field = fieldClass;
+  if (f.status !== "APPROVED") {
+    return (
+      <Card className="mx-auto max-w-2xl">
+        <h1 className="mb-1 text-[22px] font-semibold tracking-tight">Post a shift</h1>
+        <p className="text-sm text-muted">You can post shifts once our team has approved your facility. We&apos;ll email you as soon as that&apos;s done.</p>
+      </Card>
+    );
+  }
 
   return (
     <Card className="mx-auto max-w-2xl">

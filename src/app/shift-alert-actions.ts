@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/data";
-import { requireSession } from "@/lib/session";
+import { requireApprovedFacility, requireSession } from "@/lib/session";
 import { urgentBroadcast } from "@/lib/shift-alerts-store";
 import { ALERT_RADIUS_OPTIONS, DEFAULT_URGENT_RADIUS_KM, URGENT_RADIUS_OPTIONS } from "@/lib/shift-alerts";
 
@@ -14,7 +14,7 @@ function pick<T extends readonly number[]>(v: FormDataEntryValue | null, options
 
 /** Facility: broadcast an open shift to cleared workers nearby. The first to accept is booked. */
 export async function broadcastUrgent(formData: FormData) {
-  const s = await requireSession("facility");
+  const { s } = await requireApprovedFacility();
   const shiftId = String(formData.get("shiftId"));
   const radiusKm = pick(formData.get("radius"), URGENT_RADIUS_OPTIONS, DEFAULT_URGENT_RADIUS_KM);
   const shift = await db.shift.findUnique({ where: { id: shiftId } });

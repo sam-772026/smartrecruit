@@ -48,7 +48,13 @@ npm run dev            # http://localhost:3000
 npm test               # compliance and matching tests
 ```
 
-Sign-in is a demo persona picker for now. It is replaced by one-time codes (workers) and work accounts (staff) before real users.
+Sign-in: students and graduates sign in at `/join` with their email and a one-time code (no password); a new student is
+matched to their imported record by student ID and date of birth, and anyone who doesn't match waits under RTO console ›
+Sign-ups. Facilities register at `/facility/register` (staff approve them before they can post shifts) or are added by
+staff, and each team member signs in at `/facility/login` with their own password, set and reset from emailed links. Job
+candidates can apply through a role's sign-up link (`/jobs/<code>`) with name, email, mobile and an email code. RTO staff
+sign in at `/login`, and can open any view ("Switch view") to check what people see. Codes go by email (`SMTP_URL`);
+SMS can be added as a second channel in `src/lib/codes.ts`.
 
 ## Milestones
 

@@ -24,7 +24,7 @@ export const SAMPLE_WORKERS: readonly { key: string; name: string }[] = [
 
 export const sampleWorkerEmail = (key: string) => `${key}@example.com`;
 
-export const SAMPLE_FACILITIES = ["Banksia Gardens Aged Care", "Riverside SIL Homes", "Westmead Community Care"] as const;
+export const SAMPLE_FACILITIES = ["Banksia Gardens Aged Care", "Riverside SIL Homes", "Westmead Community Care", "Wattle Grove Residential Care"] as const;
 
 export const SAMPLE_COHORTS: readonly { course: string; intake: string }[] = [
   { course: "CHC33021 Certificate III in Individual Support", intake: "2026 T2" },

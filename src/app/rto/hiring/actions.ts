@@ -1,4 +1,6 @@
 "use server";
+import { sendEmails } from "@/lib/email";
+import { newShareCode } from "@/lib/member-auth";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -7,7 +9,7 @@ import { audit } from "@/lib/data";
 import { requireSession } from "@/lib/session";
 import { actorName } from "@/lib/staff";
 import { OFFICE_ADMIN_TEMPLATE, applyGuideEdits, parseRoleForm } from "@/lib/hiring/rubric";
-import { deleteCandidate, inviteCandidate, reissueLink, roleDef, roleLocked, scoreCandidate } from "@/lib/hiring/store";
+import { applyUrl, deleteCandidate, inviteCandidate, reissueLink, roleDef, roleLocked, scoreCandidate } from "@/lib/hiring/store";
 
 const go = (path: string, params: Record<string, string> = {}) => redirect(Object.keys(params).length ? `${path}?${new URLSearchParams(params)}` : path);
 
@@ -111,7 +113,23 @@ export async function inviteAction(fd: FormData) {
   const role = await db.hiringRole.findUniqueOrThrow({ where: { id: roleId } });
   if (role.status !== "OPEN") go(`/rto/hiring/${roleId}`, { error: "Open the role before inviting candidates." });
   const { candidate, token } = await inviteCandidate(roleId, p.data!.name, p.data!.email, who);
-  go(`/rto/hiring/${roleId}`, { token, for: candidate.name });
+  const emailed = await sendEmails([{
+    to: candidate.email,
+    subject: `Your interview for ${role.title}`,
+    text: `Hi ${candidate.name.split(" ")[0]},\n\nThanks for your interest in the ${role.title} role. Here is your private link to the interview questions. It works until ${new Date(Date.now() + role.linkDays * 86_400_000).toLocaleDateString("en-AU", { day: "numeric", month: "long" })}:\n\n${applyUrl(token)}\n\nIf you need an adjustment or another format, email ${role.contactEmail}.\n`,
+  }]);
+  go(`/rto/hiring/${roleId}`, { token, for: candidate.name, ...(emailed ? { emailed: "1" } : {}) });
+}
+
+/** Turns the role's public sign-up link on (a new address each time) or off. */
+export async function setShareLink(fd: FormData) {
+  const s = await requireSession("rto");
+  const who = await actorName(`rto:${s.id}`);
+  const id = String(fd.get("roleId"));
+  const on = fd.get("on") === "1";
+  await db.hiringRole.update({ where: { id }, data: { shareCode: on ? newShareCode() : null } });
+  await audit(who, on ? "hiring.role.signup-link-on" : "hiring.role.signup-link-off", `role:${id}`);
+  go(`/rto/hiring/${id}`);
 }
 
 export async function reissueAction(fd: FormData) {

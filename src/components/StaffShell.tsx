@@ -3,6 +3,7 @@ import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { signOutStaff } from "@/app/staff-actions";
 import { getStaff } from "@/lib/staff";
+import { getMember } from "@/lib/member";
 import { Icon } from "./icons";
 import { CommandPalette, SideNav, type NavItem } from "./StaffNav";
 
@@ -14,6 +15,19 @@ export type { NavItem };
  */
 export async function StaffShell({ title, subtitle, nav, children }: { title: string; subtitle: string; nav: NavItem[]; children: React.ReactNode }) {
   const me = await getStaff();
+  const member = await getMember();
+  // A facility team member who signed in themselves: their name and Sign out, no staff tools.
+  const account = member?.kind === "facility" ? (
+    <>
+      <p className="mb-1 flex items-center gap-2.5 px-2.5 py-2 text-sm"><Icon name="user" className="text-muted" /><span className="min-w-0 flex-1 truncate font-medium">{member.name}</span></p>
+      <form action={signOut}>
+        <button className="flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-ink">
+          <Icon name="logout" />
+          Sign out
+        </button>
+      </form>
+    </>
+  ) : null;
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-raised focus:px-3 focus:py-2">Skip to content</a>
@@ -30,6 +44,7 @@ export async function StaffShell({ title, subtitle, nav, children }: { title: st
         </div>
         <Suspense><SideNav items={nav} /></Suspense>
         <div className="hidden border-t border-line p-3 lg:mt-auto lg:block">
+          {account ?? <>
           {me && (
             <Link href="/account" className="mb-1 flex items-center gap-2.5 rounded-control px-2.5 py-2 text-sm transition-colors hover:bg-surface">
               <Icon name="user" className="text-muted" />
@@ -48,14 +63,24 @@ export async function StaffShell({ title, subtitle, nav, children }: { title: st
               Sign out
             </button>
           </form>
+          </>}
         </div>
       </aside>
       <main id="main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
         {children}
         <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-4 text-sm font-medium text-muted lg:hidden">
-          {me && <Link href="/account" className="hover:text-ink">{me.name}</Link>}
-          <form action={signOut}><button className="hover:text-ink">Switch view</button></form>
-          <form action={signOutStaff}><button className="hover:text-ink">Sign out</button></form>
+          {member?.kind === "facility" ? (
+            <>
+              <span>{member.name}</span>
+              <form action={signOut}><button className="hover:text-ink">Sign out</button></form>
+            </>
+          ) : (
+            <>
+              {me && <Link href="/account" className="hover:text-ink">{me.name}</Link>}
+              <form action={signOut}><button className="hover:text-ink">Switch view</button></form>
+              <form action={signOutStaff}><button className="hover:text-ink">Sign out</button></form>
+            </>
+          )}
         </div>
       </main>
     </div>

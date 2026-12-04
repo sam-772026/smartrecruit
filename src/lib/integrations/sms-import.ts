@@ -51,6 +51,7 @@ export const STUDENT_FIELDS: ImportField[] = [
   { key: "name", label: "Full name", aliases: ["name", "full name", "student name", "client name", "learner name", "student full name", "client full name"] },
   { key: "firstName", label: "First name", aliases: ["first name", "given name", "given names", "firstname", "first given name", "preferred name"] },
   { key: "lastName", label: "Last name", aliases: ["last name", "surname", "family name", "lastname"] },
+  { key: "dob", label: "Date of birth", aliases: ["date of birth", "dob", "birth date", "birthdate", "d o b", "birthday", "client date of birth", "student date of birth"] },
   { key: "email", label: "Email", aliases: ["email", "email address", "e mail", "personal email", "student email", "client email"] },
   { key: "phone", label: "Mobile", aliases: ["mobile", "mobile phone", "mobile number", "phone", "phone number", "phone mobile", "contact number"] },
   { key: "course", label: "Course", aliases: ["course code", "qualification code", "course", "qualification", "program code", "national code", "course id"] },
@@ -87,6 +88,8 @@ export interface ImportedStudent {
   suburb: string | null;
   units: Set<string>;
   placementHours: number | null;
+  /** Used with the student ID to confirm who a student is when they sign up themselves. */
+  dateOfBirth: Date | null;
   /** Latest completion date of first aid or CPR units issued by us. */
   refreshers: Map<"FIRST_AID" | "CPR", Date>;
 }
@@ -127,7 +130,7 @@ export function parseStudentRecords(text: string, overrides?: Record<string, num
     let s = byId.get(id);
     if (!s) {
       if (!name) return errors.push({ line, message: `No name for ${id}; row skipped.` });
-      s = { studentId: id, name, email: null, phone: null, course: null, suburb: null, units: new Set(), placementHours: null, refreshers: new Map() };
+      s = { studentId: id, name, email: null, phone: null, course: null, suburb: null, units: new Set(), placementHours: null, dateOfBirth: null, refreshers: new Map() };
       byId.set(id, s);
     }
     const email = get(r, "email");
@@ -136,6 +139,12 @@ export function parseStudentRecords(text: string, overrides?: Record<string, num
       else errors.push({ line, message: `"${email}" isn't a valid email; kept the old one.` });
     }
     s.phone = get(r, "phone") || s.phone;
+    const dob = get(r, "dob");
+    if (dob) {
+      const d = parseDate(dob);
+      if (d && d.getUTCFullYear() > 1900 && d < new Date()) s.dateOfBirth = d;
+      else errors.push({ line, message: `Date of birth "${dob}" isn't a date; ignored.` });
+    }
     s.course = get(r, "course") || s.course;
     s.suburb = get(r, "suburb") || s.suburb;
     const hrs = get(r, "placementHours");
@@ -173,6 +182,7 @@ export interface ExistingStudent {
   name: string;
   unitsCompleted: string[];
   placementHours: number;
+  dateOfBirth?: Date | null;
   credentials: { type: string; expiresAt: Date | null; status: string }[];
 }
 
@@ -186,6 +196,8 @@ export interface PlannedChange {
   newUnits: string[];
   placementHours: { from: number; to: number } | null;
   renewals: { type: "FIRST_AID" | "CPR"; completedOn: Date; expiresAt: Date }[];
+  /** The record has no date of birth yet and the file has one. A date already saved is never changed. */
+  addBirthDate: boolean;
   data: ImportedStudent;
 }
 
@@ -208,7 +220,8 @@ export function planImport(students: ImportedStudent[], existing: ExistingStuden
       if (current.some((t) => t >= expiresAt.getTime())) continue; // already have one at least as new
       renewals.push({ type, completedOn, expiresAt });
     }
-    const kind = !e ? "create" : linkByEmail || newUnits.length || placementHours || renewals.length ? "update" : "unchanged";
-    return { studentId: s.studentId, name: s.name, kind, workerId: e?.id ?? null, linkByEmail, newUnits, placementHours, renewals, data: s };
+    const addBirthDate = Boolean(e && !e.dateOfBirth && s.dateOfBirth);
+    const kind = !e ? "create" : linkByEmail || newUnits.length || placementHours || renewals.length || addBirthDate ? "update" : "unchanged";
+    return { studentId: s.studentId, name: s.name, kind, workerId: e?.id ?? null, linkByEmail, newUnits, placementHours, renewals, addBirthDate, data: s };
   });
 }

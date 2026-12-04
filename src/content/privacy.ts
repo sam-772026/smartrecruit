@@ -71,7 +71,7 @@ export function workerSummary(f: PrivacyFacts): string[] {
 /** The short version on the candidate's interview link, before they start. */
 export function candidateSummary(f: PrivacyFacts, retainDays: number): string[] {
   return [
-    "We collect your name, email, your answers and any video you choose to record.",
+    "We collect your name, email, mobile (if you give it), your answers and any video you choose to record.",
     f.ai
       ? "Your answers are scored automatically by an AI tool against the same checklist for every candidate. Only your words are assessed, never your face, voice, accent, appearance or manner."
       : "Your answers are scored automatically by our system, which checks the words against the same answer guide for every candidate (key word matching). Only your words are assessed, never your face, voice, accent, appearance or manner. We may use an AI tool for this later, and this notice will say so before you start.",

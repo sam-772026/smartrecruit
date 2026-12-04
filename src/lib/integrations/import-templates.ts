@@ -7,17 +7,17 @@ export const IMPORT_TEMPLATES = {
   "vettrak-results": {
     filename: "carematch-template-vettrak-results.csv",
     title: "Student results (one row per unit)",
-    csv: `Student ID,First name,Last name,Email,Mobile,Suburb,Course code,Unit code,Outcome,Completion date,Placement hours
-S0001,Example,Student,example.student@example.com,0400 000 001,Parramatta,CHC33021,CHCCCS031,20,14/11/2026,120
-S0001,Example,Student,example.student@example.com,0400 000 001,Parramatta,CHC33021,HLTAID011,20,20/11/2026,120
+    csv: `Student ID,First name,Last name,Date of birth,Email,Mobile,Suburb,Course code,Unit code,Outcome,Completion date,Placement hours
+S0001,Example,Student,15/03/2001,example.student@example.com,0400 000 001,Parramatta,CHC33021,CHCCCS031,20,14/11/2026,120
+S0001,Example,Student,15/03/2001,example.student@example.com,0400 000 001,Parramatta,CHC33021,HLTAID011,20,20/11/2026,120
 `,
   },
   "student-list": {
     filename: "carematch-template-student-list.csv",
     title: "Student list (one row per student)",
-    csv: `Student ID,First name,Last name,Email,Mobile,Suburb,Course code,Units completed,Placement hours
-S0001,Example,Student,example.student@example.com,0400 000 001,Parramatta,CHC33021,CHCCCS031;CHCCCS038;HLTAID011,120
-S0002,Sample,Learner,sample.learner@example.com,0400 000 002,Blacktown,CHC43015,CHCCCS031,0
+    csv: `Student ID,First name,Last name,Date of birth,Email,Mobile,Suburb,Course code,Units completed,Placement hours
+S0001,Example,Student,15/03/2001,example.student@example.com,0400 000 001,Parramatta,CHC33021,CHCCCS031;CHCCCS038;HLTAID011,120
+S0002,Sample,Learner,02/09/1998,sample.learner@example.com,0400 000 002,Blacktown,CHC43015,CHCCCS031,0
 `,
   },
   checks: {

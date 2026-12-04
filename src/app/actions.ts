@@ -6,13 +6,17 @@ import { db } from "@/lib/db";
 import { audit, loadWorker, toMatchShift, toMatchWorker } from "@/lib/data";
 import { checkEligibility } from "@/lib/compliance";
 import { CULTURE_TAGS, LANGUAGES, scoreWorker } from "@/lib/matching";
-import { clearSession, requireSession, setSession } from "@/lib/session";
+import { clearSession, requireApprovedFacility, requireSession, setSession } from "@/lib/session";
+import { getStaff } from "@/lib/staff";
+import { endMemberSession, getMember } from "@/lib/member";
 import { parseSydneyLocal } from "@/lib/time";
 import { sendShiftAlerts, urgentBroadcast } from "@/lib/shift-alerts-store";
 import { DEFAULT_URGENT_RADIUS_KM, URGENT_RADIUS_OPTIONS } from "@/lib/shift-alerts";
 import type { Role } from "@prisma/client";
 
+/** Staff only: open the worker app, a facility portal, the RTO console or ops as that person sees it. */
 export async function signIn(formData: FormData) {
+  if (!(await getStaff())) redirect("/login");
   const kind = String(formData.get("kind"));
   if (kind !== "worker" && kind !== "facility" && kind !== "rto" && kind !== "ops") redirect("/");
   const id = String(formData.get("id") ?? "rto").slice(0, 60);
@@ -20,8 +24,14 @@ export async function signIn(formData: FormData) {
   redirect(`/${kind}`);
 }
 
+/** Leaves a view. A student or facility team member who signed in themselves is signed out. */
 export async function signOut() {
+  const m = await getMember();
   await clearSession();
+  if (m) {
+    await endMemberSession();
+    redirect(m.kind === "facility" ? "/facility/login" : "/join");
+  }
   redirect("/");
 }
 
@@ -36,8 +46,7 @@ async function assertEligible(workerId: string, shiftId: string) {
 // ---- Facility ----
 
 export async function postShift(formData: FormData) {
-  const s = await requireSession("facility");
-  const facility = await db.facility.findUniqueOrThrow({ where: { id: s.id } });
+  const { facility } = await requireApprovedFacility();
   const date = String(formData.get("date"));
   const start = parseSydneyLocal(`${date}T${formData.get("start")}`);
   let end = parseSydneyLocal(`${date}T${formData.get("end")}`);
@@ -70,7 +79,7 @@ export async function postShift(formData: FormData) {
 }
 
 export async function offerShift(formData: FormData) {
-  const s = await requireSession("facility");
+  const { s } = await requireApprovedFacility();
   const shiftId = String(formData.get("shiftId"));
   const workerId = String(formData.get("workerId"));
   const { worker, shift, blockers } = await assertEligible(workerId, shiftId);

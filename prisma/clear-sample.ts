@@ -69,6 +69,7 @@ async function apply(p: ClearPlan) {
     await tx.shift.deleteMany({ where: { id: { in: p.shiftIds } } }); // their bookings go with them
     await tx.refresherSession.deleteMany({ where: { id: { in: p.refresherIds } } });
     await tx.roleCandidate.deleteMany({ where: { id: { in: p.candidateIds } } });
+    await tx.studentSignup.deleteMany({ where: { consentVersion: "sample" } });
     await tx.hiringRole.deleteMany({ where: { id: { in: p.roleIds } } });
     // Everything that belongs to a person (checks, badges, interviews, alerts...) goes with them.
     await tx.worker.deleteMany({ where: { id: { in: p.workerIds } } });

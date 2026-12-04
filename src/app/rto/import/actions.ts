@@ -21,6 +21,7 @@ export interface PreviewRow {
   newUnits: string[];
   placementHours: { from: number; to: number } | null;
   renewals: { type: string; expiresAt: string }[];
+  addBirthDate: boolean;
 }
 
 /** "map": we couldn't find a required column, so the person picks it before anything is read. */
@@ -91,6 +92,7 @@ export async function importAction(_prev: ImportState, formData: FormData): Prom
     rows: plan.map((p) => ({
       studentId: p.studentId, name: p.name, kind: p.kind, linkByEmail: p.linkByEmail, newUnits: p.newUnits, placementHours: p.placementHours,
       renewals: p.renewals.map((r) => ({ type: r.type, expiresAt: r.expiresAt.toISOString().slice(0, 10) })),
+      addBirthDate: p.addBirthDate,
     })),
   };
 }

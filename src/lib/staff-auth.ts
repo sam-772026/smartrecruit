@@ -4,6 +4,7 @@
  */
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { isSignupPath } from "./member-auth";
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 
@@ -62,9 +63,10 @@ export function safeNext(next: unknown): string {
   return n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") && !n.startsWith("/login") ? n : "/";
 }
 
-/** Pages anyone may open without a staff sign-in: candidate interview links and the sign-in page. */
+/** Pages anyone may open without a staff sign-in: sign-up and sign-in pages, and candidate interview links. */
 export function isPublicPath(path: string): boolean {
   return (
+    isSignupPath(path) ||
     path === "/login" ||
     path === "/privacy" ||
     path === "/favicon.ico" ||

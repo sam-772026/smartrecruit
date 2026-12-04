@@ -11,7 +11,7 @@ export const MAX_IMPORT_CHARS = 2_000_000;
 export async function previewImport(text: string, overrides?: Record<string, number>, now = new Date()) {
   const parsed = parseStudentRecords(text, overrides);
   const existing = await db.worker.findMany({
-    select: { id: true, studentId: true, email: true, name: true, unitsCompleted: true, placementHours: true, credentials: { select: { type: true, expiresAt: true, status: true } } },
+    select: { id: true, studentId: true, email: true, name: true, unitsCompleted: true, placementHours: true, dateOfBirth: true, credentials: { select: { type: true, expiresAt: true, status: true } } },
   });
   return { parsed, plan: planImport(parsed.students, existing, now) };
 }
@@ -41,7 +41,7 @@ export async function applyImport(text: string, actor: string, overrides?: Recor
       if (await db.worker.findUnique({ where: { email } })) { counts.skipped++; continue; }
       const w = await db.worker.create({
         data: {
-          name: p.name, email, phone: p.data.phone ?? "", studentId: p.studentId, cohortId: await cohortFor(p.data.course),
+          name: p.name, email, phone: p.data.phone ?? "", studentId: p.studentId, cohortId: await cohortFor(p.data.course), dateOfBirth: p.data.dateOfBirth,
           suburb: p.data.suburb ?? "", lat: -33.815, lng: 151.0, // campus until the student adds their suburb
           unitsCompleted: p.newUnits, placementHours: p.placementHours?.to ?? 0, credentials: { create: creds },
         },
@@ -56,6 +56,7 @@ export async function applyImport(text: string, actor: string, overrides?: Recor
           ...(p.linkByEmail && !w.studentId ? { studentId: p.studentId } : {}),
           unitsCompleted: [...new Set([...w.unitsCompleted, ...p.newUnits])],
           placementHours: Math.max(w.placementHours, p.placementHours?.to ?? 0),
+          ...(p.addBirthDate && !w.dateOfBirth ? { dateOfBirth: p.data.dateOfBirth } : {}),
           credentials: { create: creds },
         },
       });
@@ -72,6 +73,7 @@ const summary = (p: PlannedChange) => ({
   newUnits: p.newUnits,
   placementHours: p.placementHours,
   renewals: p.renewals.map((r) => ({ type: r.type, expiresAt: r.expiresAt.toISOString().slice(0, 10) })),
+  ...(p.addBirthDate || (p.kind === "create" && p.data.dateOfBirth) ? { dateOfBirthAdded: true } : {}),
 });
 
 // ---------- Check records from the RTO's in-house system ----------
