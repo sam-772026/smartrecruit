@@ -7,3 +7,4 @@ storage/
 demo/dist/
 deploy/.env
 deploy/staff_users
+deploy/demo.env

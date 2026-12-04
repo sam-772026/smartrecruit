@@ -38,7 +38,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <span aria-hidden="true" className="mb-5 grid size-10 place-items-center rounded-[10px] bg-accent text-on-accent"><Icon name="heart" size={20} /></span>
         <h1 className="text-[32px] font-semibold leading-tight tracking-tight sm:text-[40px]">CareMatch</h1>
         <p className="mt-2 text-[17px] text-muted">Trained by us, verified once, ready for every shift.</p>
-        <p className="mt-4 text-sm text-muted">Pilot demo, Western Sydney. Choose who to sign in as. Everyone here is fictional sample data.</p>
+        <p className="mt-4 text-sm text-muted">
+          {process.env.DEMO_MODE === "1" ? "Demo site, Western Sydney. Choose who to sign in as. Everyone here is fictional sample data." : "Choose who to sign in as."}
+        </p>
       </div>
 
       <div className="grid gap-5 md:grid-cols-3 md:items-start">

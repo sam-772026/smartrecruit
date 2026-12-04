@@ -1,0 +1,75 @@
+# The demo site: a second, separate copy of CareMatch filled with fictional sample data, for showing people.
+# It has its own database, recordings and settings (deploy/demo.env), and its own network, so it can never
+# see or change the live site. Run it with deploy/demo.sh, not by hand.
+#
+# Reached at http://<server IP>:DEMO_PORT, and optionally at a web address with HTTPS through Traefik
+# (bash deploy/demo.sh domain demo.example.com.au).
+name: carematch-demo
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: carematch
+      POSTGRES_USER: carematch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run bash deploy/demo.sh setup first}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carematch"]
+      interval: 10s
+      retries: 5
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: carematch-demo-app
+    restart: unless-stopped
+    env_file: demo.env
+    environment:
+      DATABASE_URL: postgresql://carematch:${POSTGRES_PASSWORD}@db:5432/carematch
+      APP_URL: ${DEMO_URL}
+      # Shows the "demo site" banner, and is the only kind of server allowed to load sample data.
+      DEMO_MODE: "1"
+      SAMPLE_DATA: "yes"
+      # Sign-ins work over the plain http://IP:port address too.
+      ALLOW_HTTP_COOKIES: "1"
+      # Never email anyone from the demo, and score with the free stand-in (no AI key here).
+      SMTP_URL: ""
+      AI_PROVIDER: stub
+      ANTHROPIC_API_KEY: ""
+    ports:
+      - "${DEMO_PORT:-8090}:3000"
+    volumes:
+      - videos:/data/videos
+    networks: [internal]
+    depends_on:
+      db:
+        condition: service_healthy
+    labels:
+      # Off until a web address is set with: bash deploy/demo.sh domain <address>
+      - traefik.enable=${DEMO_TRAEFIK:-false}
+      - traefik.docker.network=carematch-demo_internal
+      - traefik.http.services.carematch-demo.loadbalancer.server.port=3000
+      - traefik.http.routers.carematch-demo.rule=Host(`${DEMO_DOMAIN:-demo.invalid}`)
+      - traefik.http.routers.carematch-demo.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.carematch-demo.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.routers.carematch-demo.service=carematch-demo
+      - traefik.http.routers.carematch-demo.middlewares=carematch-demo-headers
+      - traefik.http.middlewares.carematch-demo-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.carematch-demo-headers.headers.frameDeny=true
+      - traefik.http.middlewares.carematch-demo-headers.headers.referrerPolicy=no-referrer
+      - traefik.http.middlewares.carematch-demo-headers.headers.permissionsPolicy=camera=(self), microphone=(self), geolocation=(self)
+      # Search engines leave the demo out.
+      - traefik.http.middlewares.carematch-demo-headers.headers.customResponseHeaders.X-Robots-Tag=noindex, nofollow
+
+networks:
+  internal:
+    name: carematch-demo_internal
+
+volumes:
+  pgdata:
+  videos:

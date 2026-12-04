@@ -42,7 +42,8 @@ $C exec app npm run -s staff -- add you@example.com "Your Name" --admin
 bash deploy/install-cron.sh
 ```
 
-**Never run `npm run db:seed` or `db:reset` on the server: they delete every row.**
+The live site refuses `npm run db:seed` and `db:reset` (they would delete every row). Sample data lives on the demo
+site instead (see "Demo site" below).
 
 Open `https://<your subdomain>`, sign in, choose RTO console, then Staff hiring. Add the rest of the hiring panel under
 RTO console → Staff accounts; each gets a temporary password to pass on in person or by phone.
@@ -103,9 +104,45 @@ C="bash deploy/compose.sh"
 $C up -d --build && $C exec app npx prisma db push --skip-generate && $C exec app npm run db:seed-courses
 ```
 
+If the demo site is set up, update it too: `bash deploy/demo.sh update`.
+
 `git reset --hard` makes the code match GitHub exactly (a local change to a tracked file, even a `chmod`, would
 otherwise stop `git pull`). `deploy/.env` and the backups are not tracked, so they are never touched.
 `prisma db push` refuses changes that would lose data; if it does, stop and check before going further.
+
+## Demo site (sample data, for showing people)
+
+A second, separate copy of the app with fictional sample people, on its own port. It has its own database, recordings,
+settings (`deploy/demo.env`) and sign-ins, never sends email, uses the free stand-in scorer, and shows a "Demo site"
+banner on every page. Only the demo is allowed to load sample data.
+
+```bash
+cd /opt/carematch
+bash deploy/demo.sh setup                 # first time; port 8090 (or: bash deploy/demo.sh setup 8091)
+bash deploy/demo.sh staff add you@example.com "Your Name" --admin   # your demo sign-in (temporary password)
+bash deploy/demo.sh reset                 # fresh sample data any time (demo sign-ins are kept)
+bash deploy/demo.sh update                # after updating the code
+bash deploy/demo.sh domain demo.careers.example.com.au   # optional: HTTPS web address through Traefik
+bash deploy/demo.sh remove                # delete it completely (asks first)
+```
+
+Open `http://<server IP>:8090`. Camera and microphone (video answers) only work on an `https://` address, so use
+`demo.sh domain` with a DNS A record if you want to demonstrate recording. If the port doesn't open, check the VPS
+firewall in the Hostinger panel allows it. The demo isn't backed up: `reset` rebuilds it.
+
+## Clearing sample data from the live site
+
+If sample data was loaded on the live site before real records arrived, this removes only the fictional sample people,
+facilities, shifts, refresher sessions and job candidates. Real students (imported or added), staff accounts, real
+candidates, the course catalogue and the activity log are kept. A sample person that an import added real records to is
+left for you to check by hand.
+
+```bash
+cd /opt/carematch
+bash deploy/backup.sh                                                  # a fresh backup first
+bash deploy/compose.sh exec app npm run -s clear-sample               # shows what it would remove; changes nothing
+bash deploy/compose.sh exec app npm run -s clear-sample -- --yes      # removes it, all in one go
+```
 
 ## Shift alert emails (optional)
 
