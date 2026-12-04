@@ -7,13 +7,20 @@
  * preview first; nothing changes until it's applied.
  */
 import { renewedExpiry } from "../alerts";
+import { detectColumns, parseDate, withOverrides, type ColumnMap, type ImportField } from "./csv-columns";
 
+/**
+ * Splits CSV text into rows. The separator is taken from the header row: commas normally, but tabs
+ * or semicolons when the header has those and no commas (some spreadsheet tools save that way).
+ */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
   let quoted = false;
-  const s = text.replace(/^﻿/, "");
+  const s = text.replace(/^\uFEFF/, "");
+  const first = s.slice(0, s.search(/\r|\n|$/));
+  const sep = first.includes(",") ? "," : first.includes("\t") ? "\t" : first.includes(";") ? ";" : ",";
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
     if (quoted) {
@@ -21,7 +28,7 @@ export function parseCsv(text: string): string[][] {
       else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === sep) { row.push(cell); cell = ""; }
     else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && s[i + 1] === "\n") i++;
       row.push(cell); cell = "";
@@ -34,24 +41,41 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-const ALIASES: Record<string, string[]> = {
-  studentId: ["student id", "studentid", "student_id", "client id", "clientid", "learner id", "usi"],
-  name: ["name", "full name", "student name"],
-  firstName: ["first name", "given name", "firstname", "given_name"],
-  lastName: ["last name", "surname", "family name", "lastname", "family_name"],
-  email: ["email", "email address"],
-  phone: ["mobile", "phone", "mobile phone", "phone number"],
-  course: ["course", "course code", "qualification", "qualification code"],
-  units: ["units completed", "units", "completed units", "units_completed"],
-  unit: ["unit", "unit code", "subject", "subject code", "unit_code"],
-  outcome: ["outcome", "outcome code", "result"],
-  completedOn: ["completed", "completion date", "date", "end date", "completed on", "outcome date"],
-  placementHours: ["placement hours", "work placement hours", "placement_hours"],
-  suburb: ["suburb", "city", "locality"],
-};
+/**
+ * The columns a student export can have. VETtrak calls students "clients", and its report
+ * templates name columns differently, so each field lists the names we've seen. Anything else can
+ * be picked by hand in the preview.
+ */
+export const STUDENT_FIELDS: ImportField[] = [
+  { key: "studentId", label: "Student ID", aliases: ["student id", "client id", "client code", "client number", "student number", "student no", "learner id", "learner number", "student code", "person code", "studentid", "clientid", "id"] },
+  { key: "name", label: "Full name", aliases: ["name", "full name", "student name", "client name", "learner name", "student full name", "client full name"] },
+  { key: "firstName", label: "First name", aliases: ["first name", "given name", "given names", "firstname", "first given name", "preferred name"] },
+  { key: "lastName", label: "Last name", aliases: ["last name", "surname", "family name", "lastname"] },
+  { key: "email", label: "Email", aliases: ["email", "email address", "e mail", "personal email", "student email", "client email"] },
+  { key: "phone", label: "Mobile", aliases: ["mobile", "mobile phone", "mobile number", "phone", "phone number", "phone mobile", "contact number"] },
+  { key: "course", label: "Course", aliases: ["course code", "qualification code", "course", "qualification", "program code", "national code", "course id"] },
+  { key: "units", label: "Units completed (list)", aliases: ["units completed", "completed units", "units"] },
+  { key: "unit", label: "Unit code (one per row)", aliases: ["unit code", "unit", "unit id", "unit identifier", "subject code", "subject", "competency code", "module code", "unit of competency code"] },
+  { key: "outcome", label: "Outcome", aliases: ["outcome code", "outcome", "result code", "result", "outcome identifier", "final outcome", "outcome national"] },
+  { key: "completedOn", label: "Completion date", aliases: ["completion date", "completed", "completed on", "end date", "activity end date", "outcome date", "result date", "date achieved", "date"] },
+  { key: "placementHours", label: "Placement hours", aliases: ["placement hours", "work placement hours", "hours completed", "placement hours completed"] },
+  { key: "suburb", label: "Suburb", aliases: ["suburb", "city", "locality", "town", "suburb town"] },
+];
 
 /** AVETMISS outcome codes that mean the unit is done. */
-const COMPLETE = new Set(["20", "51", "60", "c", "competent", "rpl", "ct", "credit transfer"]);
+const COMPLETE = new Set(["20", "51", "60", "c", "ca", "competent", "rpl", "ct", "credit transfer", "pass", "rpl granted"]);
+
+/**
+ * Whether an outcome means the unit is done. Systems write it as a code ("20"), a code and its
+ * description ("20 - Competency achieved/pass") or words ("Competent", "Credit transfer").
+ */
+export function isCompleteOutcome(raw: string): boolean {
+  const o = raw.trim().toLowerCase();
+  if (!o) return true; // no outcome column or blank: the export only lists completed units
+  const code = o.match(/^(\d{2})(\D|$)/)?.[1];
+  if (code) return COMPLETE.has(code);
+  return COMPLETE.has(o) || /^(competen(t|cy achieved)|recognition of prior learning( granted)?|credit transfer|rpl granted)\b/.test(o);
+}
 const REFRESHER_UNITS: Record<string, "FIRST_AID" | "CPR"> = { HLTAID011: "FIRST_AID", HLTAID009: "CPR" };
 
 export interface ImportedStudent {
@@ -71,31 +95,27 @@ export interface ParseResult {
   shape: "students" | "results";
   students: ImportedStudent[];
   errors: { line: number; message: string }[];
+  /** The file's header row, and which column each field was read from. */
+  headers: string[];
+  columns: ColumnMap;
+  /** Required columns we couldn't find. When set, nothing was read: the person picks the columns. */
+  missing: string[];
 }
 
-function parseDate(v: string): Date | null {
-  const t = v.trim();
-  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); // Australian day/month/year
-  if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
-  return null;
-}
-
-export function parseStudentRecords(text: string): ParseResult {
+export function parseStudentRecords(text: string, overrides?: Record<string, number>): ParseResult {
   const rows = parseCsv(text);
   const errors: ParseResult["errors"] = [];
-  if (rows.length < 2) return { shape: "students", students: [], errors: [{ line: 1, message: "The file needs a header row and at least one student." }] };
-  const header = rows[0].map((h) => h.trim().toLowerCase());
-  const col: Record<string, number> = {};
-  for (const [key, names] of Object.entries(ALIASES)) {
-    const i = header.findIndex((h) => names.includes(h));
-    if (i >= 0) col[key] = i;
-  }
+  const headers = (rows[0] ?? []).map((h) => h.trim());
+  const col = withOverrides(detectColumns(headers, STUDENT_FIELDS), overrides, headers.length, STUDENT_FIELDS);
   const shape = col.unit !== undefined ? "results" : "students";
-  if (col.studentId === undefined) return { shape, students: [], errors: [{ line: 1, message: "Couldn't find a student ID column." }] };
-  if (col.name === undefined && (col.firstName === undefined || col.lastName === undefined)) {
-    return { shape, students: [], errors: [{ line: 1, message: "Couldn't find a name column (Name, or First name and Last name)." }] };
+  const base = { shape, headers, columns: col } as const;
+  if (rows.length < 2) return { ...base, students: [], missing: [], errors: [{ line: 1, message: "The file needs a header row and at least one student." }] };
+  const missing: string[] = [];
+  if (col.studentId === undefined) missing.push("studentId");
+  if (col.name === undefined && (col.firstName === undefined || col.lastName === undefined)) missing.push(col.firstName === undefined && col.lastName === undefined ? "name" : col.firstName === undefined ? "firstName" : "lastName");
+  if (missing.length) {
+    const what = missing.map((k) => { const l = STUDENT_FIELDS.find((f) => f.key === k)!.label; return l[0].toLowerCase() + l.slice(1); }).join(" and ");
+    return { ...base, students: [], missing, errors: [{ line: 1, message: `Couldn't find the ${what} column. Pick it from your file's columns below.` }] };
   }
   const get = (r: string[], k: string) => (col[k] !== undefined ? (r[col[k]] ?? "").trim() : "");
   const byId = new Map<string, ImportedStudent>();
@@ -139,17 +159,17 @@ export function parseStudentRecords(text: string): ParseResult {
     } else {
       const unit = get(r, "unit");
       if (!unit) return;
-      const outcome = get(r, "outcome").toLowerCase();
-      if (outcome && !COMPLETE.has(outcome)) return; // not yet competent, withdrawn, continuing
+      if (!isCompleteOutcome(get(r, "outcome"))) return; // not yet competent, withdrawn, continuing
       addUnit(unit, parseDate(get(r, "completedOn")));
     }
   });
-  return { shape, students: [...byId.values()], errors };
+  return { ...base, students: [...byId.values()], errors, missing: [] };
 }
 
 export interface ExistingStudent {
   id: string;
   studentId: string | null;
+  email?: string;
   name: string;
   unitsCompleted: string[];
   placementHours: number;
@@ -161,6 +181,8 @@ export interface PlannedChange {
   name: string;
   kind: "create" | "update" | "unchanged";
   workerId: string | null;
+  /** The student signed up before being imported (same email, no student ID yet): link the ID. */
+  linkByEmail: boolean;
   newUnits: string[];
   placementHours: { from: number; to: number } | null;
   renewals: { type: "FIRST_AID" | "CPR"; completedOn: Date; expiresAt: Date }[];
@@ -170,8 +192,11 @@ export interface PlannedChange {
 /** Works out what an import would change, without changing anything. */
 export function planImport(students: ImportedStudent[], existing: ExistingStudent[], now: Date): PlannedChange[] {
   const byId = new Map(existing.filter((e) => e.studentId).map((e) => [e.studentId!.toUpperCase(), e]));
+  const unlinked = new Map(existing.filter((e) => !e.studentId && e.email).map((e) => [e.email!.toLowerCase(), e]));
   return students.map((s) => {
-    const e = byId.get(s.studentId);
+    let e = byId.get(s.studentId);
+    let linkByEmail = false;
+    if (!e && s.email && (e = unlinked.get(s.email))) { linkByEmail = true; unlinked.delete(s.email); }
     const have = new Set(e?.unitsCompleted ?? []);
     const newUnits = [...s.units].filter((u) => !have.has(u)).sort();
     const placementHours = s.placementHours !== null && s.placementHours > (e?.placementHours ?? 0) ? { from: e?.placementHours ?? 0, to: s.placementHours } : null;
@@ -183,7 +208,7 @@ export function planImport(students: ImportedStudent[], existing: ExistingStuden
       if (current.some((t) => t >= expiresAt.getTime())) continue; // already have one at least as new
       renewals.push({ type, completedOn, expiresAt });
     }
-    const kind = !e ? "create" : newUnits.length || placementHours || renewals.length ? "update" : "unchanged";
-    return { studentId: s.studentId, name: s.name, kind, workerId: e?.id ?? null, newUnits, placementHours, renewals, data: s };
+    const kind = !e ? "create" : linkByEmail || newUnits.length || placementHours || renewals.length ? "update" : "unchanged";
+    return { studentId: s.studentId, name: s.name, kind, workerId: e?.id ?? null, linkByEmail, newUnits, placementHours, renewals, data: s };
   });
 }

@@ -1,8 +1,10 @@
 "use client";
 import { useActionState, useState } from "react";
-import { Button, Card, Pill, fieldClass } from "@/components/ui";
+import { Button, Card, Notice, Pill, fieldClass, textareaClass } from "@/components/ui";
 import { SAMPLE_RESULTS_CSV } from "@/lib/integrations/sample-import";
+import { STUDENT_FIELDS } from "@/lib/integrations/sms-import";
 import { importAction, type ImportState } from "./actions";
+import { ColumnPicker, ProblemList, useRemembered } from "./ImportParts";
 
 const KIND = { create: ["green", "New student"], update: ["blue", "Update"], unchanged: ["grey", "No change"] } as const;
 const CRED = { FIRST_AID: "First aid", CPR: "CPR" } as Record<string, string>;
@@ -11,6 +13,7 @@ const field = fieldClass;
 export function ImportForm() {
   const [state, action, pending] = useActionState<ImportState, FormData>(importAction, { step: "idle" });
   const [text, setText] = useState("");
+  const remembered = useRemembered("students");
 
   if (state.step === "done") {
     return (
@@ -26,10 +29,22 @@ export function ImportForm() {
     );
   }
 
-  if (state.step === "preview") {
-    const changes = state.rows.filter((r) => r.kind !== "unchanged").length;
+  if (state.step === "map") {
     return (
       <div className="space-y-4">
+        <Notice tone="amber">{state.error}</Notice>
+        <ColumnPicker source="students" fields={STUDENT_FIELDS} headers={state.headers} columns={state.columns} missing={state.missing} text={state.text} action={action} pending={pending} open />
+        <a href="/rto/import" className="inline-block rounded-control px-4 py-2 text-sm text-muted hover:bg-surface">Start again</a>
+      </div>
+    );
+  }
+
+  if (state.step === "preview") {
+    const changes = state.rows.filter((r) => r.kind !== "unchanged").length;
+    const allColumns = Object.fromEntries(STUDENT_FIELDS.map((f) => [f.key, state.columns[f.key] ?? -1]));
+    return (
+      <div className="space-y-4">
+        <ColumnPicker source="students" fields={STUDENT_FIELDS} headers={state.headers} columns={state.columns} missing={state.missing} text={state.text} action={action} pending={pending} open={false} />
         <Card>
           <p className="text-sm text-muted">
             Read a {state.shape === "results" ? "results list (one row per unit)" : "student list"} with {state.rows.length} students.{" "}
@@ -44,7 +59,10 @@ export function ImportForm() {
                 {state.rows.map((r) => (
                   <tr key={r.studentId} className="border-t border-line align-top">
                     <td className="py-2 pr-3"><div className="font-medium">{r.name}</div><div className="text-xs text-muted">{r.studentId}</div></td>
-                    <td className="pr-3 pt-2"><Pill tone={KIND[r.kind][0]}>{KIND[r.kind][1]}</Pill></td>
+                    <td className="pr-3 pt-2">
+                      <Pill tone={KIND[r.kind][0]}>{KIND[r.kind][1]}</Pill>
+                      {r.linkByEmail && <div className="mt-1 text-xs text-muted">Already signed up with this email; the student ID will be added to their account.</div>}
+                    </td>
                     <td className="pr-3 pt-2 text-xs">{r.newUnits.join(", ") || "None"}</td>
                     <td className="pr-3 pt-2 text-xs">{r.placementHours ? `${r.placementHours.from} → ${r.placementHours.to} hours` : "No change"}</td>
                     <td className="pt-2 text-xs">{r.renewals.map((x) => `${CRED[x.type]} valid to ${x.expiresAt}`).join("; ") || "No change"}</td>
@@ -54,14 +72,10 @@ export function ImportForm() {
             </table>
           </div>
         </Card>
-        {state.errors.length > 0 && (
-          <Card className="border-warn/25 bg-warn-soft text-sm">
-            <p className="font-semibold">Rows that will be ignored</p>
-            <ul className="mt-1 list-disc pl-5">{state.errors.map((e, i) => <li key={i}>Line {e.line}: {e.message}</li>)}</ul>
-          </Card>
-        )}
+        <ProblemList title="Rows to check" problems={state.errors} filename="carematch-student-import-problems.csv" />
         <form action={action} className="flex gap-2">
           <input type="hidden" name="text" value={state.text} />
+          <input type="hidden" name="columns" value={JSON.stringify(allColumns)} />
           <input type="hidden" name="intent" value="apply" />
           <Button disabled={pending || changes === 0}>{pending ? "Applying…" : `Apply ${changes} ${changes === 1 ? "change" : "changes"}`}</Button>
           <a href="/rto/import" className="rounded-control px-4 py-2 text-sm text-muted hover:bg-surface">Start again</a>
@@ -73,6 +87,7 @@ export function ImportForm() {
   return (
     <Card>
       <form action={action} className="space-y-3 text-sm">
+        <input type="hidden" name="remembered" value={remembered} />
         {state.error && <p className="rounded-control border border-bad/25 bg-bad-soft px-3 py-2 text-ink">{state.error}</p>}
         <label className="block">
           <span className="font-medium">CSV export from your student management system</span>
@@ -80,7 +95,7 @@ export function ImportForm() {
         </label>
         <label className="block">
           <span className="font-medium">Or paste the rows</span>
-          <textarea name="text" rows={8} value={text} onChange={(e) => setText(e.target.value)} className={`${field} font-mono text-xs`} placeholder="Student ID,First name,Last name,Unit code,Outcome,Completion date" />
+          <textarea name="text" rows={8} value={text} onChange={(e) => setText(e.target.value)} className={`${textareaClass} font-mono text-xs`} placeholder="Student ID,First name,Last name,Unit code,Outcome,Completion date" />
         </label>
         <div className="flex flex-wrap gap-2">
           <Button disabled={pending}>{pending ? "Reading…" : "Preview changes"}</Button>
