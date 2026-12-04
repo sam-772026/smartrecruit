@@ -45,7 +45,7 @@ bash deploy/install-cron.sh
 The live site refuses `npm run db:seed` and `db:reset` (they would delete every row). Sample data lives on the demo
 site instead (see "Demo site" below).
 
-Open `https://<your subdomain>`, sign in, choose RTO console, then Staff hiring. Add the rest of the hiring panel under
+Open `https://<your subdomain>/login`, sign in, choose RTO console, then Staff hiring. Add the rest of the hiring panel under
 RTO console → Staff accounts; each gets a temporary password to pass on in person or by phone.
 
 ## Staff accounts
@@ -144,7 +144,12 @@ bash deploy/compose.sh exec app npm run -s clear-sample               # shows wh
 bash deploy/compose.sh exec app npm run -s clear-sample -- --yes      # removes it, all in one go
 ```
 
-## Shift alert emails (optional)
+## Email (needed for sign-up)
+
+Students sign in with a code sent by email, and facilities get invite and password-reset links by email, so the live
+site needs an SMTP mailbox before real students and facilities use it: set `SMTP_URL` and `MAIL_FROM` in `deploy/.env`
+(see `env.example`), check `APP_URL` is the site's real address (links in emails use it), and run `$C up -d`. Without
+email, the sign-up pages say codes can't be sent yet. The demo site shows codes on screen instead of emailing them.
 
 Workers always get shift alerts in the app. To email them too, add an SMTP mailbox to `deploy/.env`
 (see `env.example`: `SMTP_URL` and `MAIL_FROM`) and run `$C up -d`. Workers can turn emails off on their Alerts page.
@@ -154,6 +159,9 @@ Workers always get shift alerts in the app. To email them too, add an SMTP mailb
 - SSH keys only, firewall on, automatic security updates (setup-server.sh).
 - Postgres is not reachable from outside; its password is long and random.
 - HTTPS with HSTS; candidate links are not leaked through the Referer header.
+- Students and candidates sign in with a six-digit email code (10 minutes, 5 tries, 5 codes an hour per address); only
+  hashes of codes, sign-in cookies and invite/reset links are stored. Facility team members use their own password
+  (same rules as staff); invite links last 7 days and reset links 2 hours, and each works once.
 - Staff pages need a personal sign-in (scrypt-hashed passwords, 12+ characters, pause after 5 wrong tries); every key
   action is in the activity log. Scheduled job URLs need a secret.
 - `deploy/.env` is readable by root only and never committed. Backups in `/var/backups/carematch` are root-only.

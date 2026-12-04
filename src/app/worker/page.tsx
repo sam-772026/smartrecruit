@@ -471,7 +471,7 @@ export default async function WorkerApp({ searchParams }: { searchParams: Promis
               </Card>
             </section>
             <form action={signOut}>
-              <Button variant="secondary" size="lg" className="w-full">Switch user</Button>
+              <Button variant="secondary" size="lg" className="w-full">{session.via === "member" ? "Sign out" : "Switch user"}</Button>
             </form>
           </>
         )}

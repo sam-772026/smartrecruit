@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { getStaff } from "@/lib/staff";
 import { ALLOWED_TYPES, MAX_VIDEO_BYTES } from "@/lib/video-store";
 import { ANSWER_MAX_SEC, ANSWER_MIN_SEC, ClipError, createAnswerClip } from "@/lib/answer-clips";
 
 /** Upload a spoken answer to the current interview question. */
 export async function POST(req: Request) {
-  // Not covered by middleware (see src/middleware.ts), so check the staff sign-in here.
-  if (!(await getStaff())) return NextResponse.json({ error: "Your sign-in has ended. Sign in again, then record again." }, { status: 401 });
+  // Not covered by middleware (see src/middleware.ts), so check the sign-in here: the worker's own,
+  // or a staff member viewing the worker app.
   const s = await getSession();
-  if (!s || s.kind !== "worker") return NextResponse.json({ error: "Sign in as a worker" }, { status: 401 });
+  if (!s || s.kind !== "worker") return NextResponse.json({ error: "Your sign-in has ended. Sign in again, then record again." }, { status: 401 });
   const form = await req.formData();
   const file = form.get("video");
   if (form.get("consent") !== "yes") return NextResponse.json({ error: "Consent is required" }, { status: 400 });

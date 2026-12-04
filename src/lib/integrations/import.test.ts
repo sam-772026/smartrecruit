@@ -131,3 +131,18 @@ describe("templates and error report", () => {
     expect(problemsCsv([{ line: 3, message: '=cmd "x", y' }])).toBe(`Line in your file,Problem\r\n3,"'=cmd ""x"", y"\r\n`);
   });
 });
+
+describe("dates of birth for sign-up", () => {
+  const now = new Date("2026-12-04T00:00:00Z");
+  it("reads the date of birth column and adds it to records that don't have one", () => {
+    const parsed = parseStudentRecords("Client ID,Given name,Surname,Date of birth,Units completed\nS1,Al,Bo,15/03/2001,\nS2,Cy,Di,not a date,\n");
+    expect(parsed.students[0].dateOfBirth?.toISOString().slice(0, 10)).toBe("2001-03-15");
+    expect(parsed.students[1].dateOfBirth).toBeNull();
+    expect(parsed.errors.some((e) => /Date of birth/.test(e.message))).toBe(true);
+    const base = { name: "Al Bo", unitsCompleted: [], placementHours: 0, credentials: [] };
+    const [add] = planImport(parsed.students.slice(0, 1), [{ ...base, id: "w1", studentId: "S1", dateOfBirth: null }], now);
+    expect(add).toMatchObject({ kind: "update", addBirthDate: true });
+    const [keep] = planImport(parsed.students.slice(0, 1), [{ ...base, id: "w1", studentId: "S1", dateOfBirth: new Date(Date.UTC(2001, 0, 1)) }], now);
+    expect(keep).toMatchObject({ kind: "unchanged", addBirthDate: false }); // a saved date is never changed by an import
+  });
+});

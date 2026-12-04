@@ -11,8 +11,8 @@ import { Icon } from "@/components/icons";
 import type { InterviewResult, VideoResult } from "@/lib/ai/rubric";
 import { TAG_LABELS, VIDEO_TAG_LABELS } from "@/lib/ai/rubric";
 import { RATING_LABELS, REHIRE_LABELS, SCALE, type RatingKey } from "@/lib/references";
-import { offerShift, toggleFavourite, withdrawOffer } from "../../../actions";
-import { broadcastUrgent } from "../../../shift-alert-actions";
+import { offerShift, toggleFavourite, withdrawOffer } from "@/app/actions";
+import { broadcastUrgent } from "@/app/shift-alert-actions";
 import { DEFAULT_URGENT_RADIUS_KM, URGENT_RADIUS_OPTIONS } from "@/lib/shift-alerts";
 import { AutoRefresh } from "@/components/AutoRefresh";
 

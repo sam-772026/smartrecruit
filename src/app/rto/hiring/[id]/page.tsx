@@ -6,9 +6,9 @@ import { fmtDay } from "@/lib/time";
 import { RtoShell } from "@/components/RtoShell";
 import { buttonClass, Button, Card, Pill, SectionTitle } from "@/components/ui";
 import { ROLE_BAND_LABELS, ROLE_BAND_TONES, rankCandidates, type RoleBand } from "@/lib/hiring/rubric";
-import { applyUrl, candidateAnswers, candidateResult, roleDef } from "@/lib/hiring/store";
+import { applyUrl, candidateAnswers, candidateResult, roleDef, shareUrl } from "@/lib/hiring/store";
 import { GUIDE_SCORER, getRoleScorer } from "@/lib/hiring/scorer";
-import { inviteAction, reissueAction, rescoreAllAction, setRoleOpen } from "../actions";
+import { inviteAction, reissueAction, rescoreAllAction, setRoleOpen, setShareLink } from "../actions";
 import { Flash, field } from "../../_parts";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +59,7 @@ export default async function RolePage({ params, searchParams }: { params: Promi
               <p className="font-semibold">Send this link to {sp.for}</p>
               <p className="mt-2 break-all rounded bg-raised p-2 font-mono text-xs">{applyUrl(sp.token)}</p>
               <p className="mt-2 text-xs text-ink">
-                It&apos;s private to them and lasts {role.linkDays} days. It isn&apos;t stored, so copy it now; you can issue a new one if it&apos;s lost. Automatic emails come with hosting.
+                {sp.emailed ? "We've emailed it to them too. " : ""}It&apos;s private to them and lasts {role.linkDays} days. It isn&apos;t stored, so copy it now; you can issue a new one if it&apos;s lost.
               </p>
             </Card>
           )}
@@ -78,6 +78,31 @@ export default async function RolePage({ params, searchParams }: { params: Promi
                 <input name="email" type="email" required placeholder="Email" className={field} />
                 <Button className="w-full">Create private link</Button>
               </form>
+            )}
+          </Card>
+          <Card>
+            <SectionTitle>Sign-up link</SectionTitle>
+            {role.shareCode ? (
+              <div className="space-y-3 text-sm">
+                <p className="text-muted">Post this in a job ad or send it to anyone. People enter their name, email and mobile, confirm their email with a code, and go straight to the questions. They come back the same way.</p>
+                <p className="select-all break-all rounded bg-surface p-2 font-mono text-xs">{shareUrl(role.shareCode)}</p>
+                <form action={setShareLink}>
+                  <input type="hidden" name="roleId" value={role.id} />
+                  <input type="hidden" name="on" value="0" />
+                  <Button variant="secondary" size="sm">Turn off this link</Button>
+                </form>
+              </div>
+            ) : (
+              <div className="space-y-3 text-sm">
+                <p className="text-muted">One link for everyone, instead of a private link for each person. Handy for a job ad.</p>
+                {role.status === "OPEN" ? (
+                  <form action={setShareLink}>
+                    <input type="hidden" name="roleId" value={role.id} />
+                    <input type="hidden" name="on" value="1" />
+                    <Button variant="secondary" size="sm">Make a sign-up link</Button>
+                  </form>
+                ) : <p className="text-muted">Open the role first.</p>}
+              </div>
             )}
           </Card>
           <Card className="text-xs text-muted">

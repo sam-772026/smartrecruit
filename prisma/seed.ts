@@ -134,6 +134,9 @@ async function main() {
   for (const w of workers) if (listed.get(w.key) !== w.name) throw new Error(`Add ${w.key} (${w.name}) to SAMPLE_WORKERS in src/lib/sample-data.ts`);
 
   await db.auditEvent.deleteMany();
+  await db.memberSession.deleteMany();
+  await db.loginCode.deleteMany();
+  await db.studentSignup.deleteMany();
   await db.courseEnrolment.deleteMany();
   await db.course.deleteMany();
   await db.upskillSettings.deleteMany();
@@ -170,6 +173,9 @@ async function main() {
         email: sampleWorkerEmail(w.key),
         phone: "0400 000 000",
         studentId: `S${(1000 + workers.indexOf(w)).toString()}`,
+        // Made-up dates of birth, as an import from VETtrak would bring in.
+        dateOfBirth: new Date(Date.UTC(1990 + (workers.indexOf(w) * 3) % 14, (workers.indexOf(w) * 5) % 12, 1 + (workers.indexOf(w) * 7) % 27)),
+        signedUpAt: days(-20),
         cohortId: w.cohort === "cert3" ? cert3.id : cert4.id,
         stage: w.stage,
         suburb: w.suburb,
@@ -323,6 +329,23 @@ async function main() {
     await db.credential.update({ where: { id: c.id }, data: { addedBy: "worker", createdAt: when } });
     await openTask(db, "CREDENTIAL", c.id, c.workerId, `New ${CREDENTIAL_LABELS[c.type]} to verify`, when);
   }
+
+  // Sign-ups: a facility team, a facility that registered itself and waits for approval, and a student
+  // whose sign-up didn't match a record on its own.
+  await db.facilityUser.create({ data: { facilityId: banksia.id, name: "Dana Ellis", email: "dana.ellis@example.com", isAdmin: true, invitedBy: "Sample data" } });
+  await db.facility.create({
+    data: {
+      name: SAMPLE_FACILITIES[3], setting: "AGED_CARE", suburb: "Blacktown", lat: -33.771, lng: 150.906, status: "PENDING", abn: "12345678901", phone: "+61400000101",
+      residentLanguages: [], culturalNeeds: [], createdAt: days(-1),
+      users: { create: { name: "Chris Nguyen", email: "chris.nguyen@example.com", phone: "+61400000101", isAdmin: true } },
+    },
+  });
+  await db.studentSignup.create({
+    data: {
+      email: "jordan.lee@example.com", name: "Jordan Lee", phone: "+61400000102", studentId: "S2041", dateOfBirth: new Date(Date.UTC(2003, 6, 9)),
+      reason: "No student record has that student ID.", consentAt: days(-1), consentVersion: "sample", createdAt: days(-1),
+    },
+  });
 
   const sentAlerts = await runExpiryAlerts(db, now);
   await seedHiring(db, now);

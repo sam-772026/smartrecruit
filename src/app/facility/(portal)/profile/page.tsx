@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
 import { CULTURE_TAGS, LANGUAGES } from "@/lib/matching";
 import { Button, Card, SectionTitle, Notice, PageHeader } from "@/components/ui";
-import { saveFacilityProfile } from "../../actions";
+import { saveFacilityProfile } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
 

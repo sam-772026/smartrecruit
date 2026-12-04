@@ -4,6 +4,8 @@ import { StaffShell, type NavItem } from "./StaffShell";
 export const RTO_NAV: NavItem[] = [
   { href: "/rto", label: "Overview", icon: "home", section: "Students" },
   { href: "/rto/import", label: "Import records", icon: "upload", section: "Students" },
+  { href: "/rto/signups", label: "Sign-ups", icon: "user", section: "Students" },
+  { href: "/rto/facilities", label: "Facilities", icon: "calendar", section: "Facilities" },
   { href: "/rto/badges", label: "Skill sign-offs", icon: "award", section: "Quality" },
   { href: "/rto/references", label: "References", icon: "message", section: "Quality" },
   { href: "/rto/refreshers", label: "Renewals and alerts", icon: "refresh", section: "Quality" },

@@ -52,9 +52,9 @@ describe("sessions and sign-in", () => {
     expect(safeNext("/login?next=/x")).toBe("/");
     expect(safeNext(null)).toBe("/");
   });
-  it("leaves only candidate links and sign-in open", () => {
-    for (const p of ["/login", "/apply/abc", "/api/apply/clip", "/_next/static/x.js", "/api/cron/purge-candidates"]) expect(isPublicPath(p)).toBe(true);
-    for (const p of ["/", "/rto", "/rto/hiring", "/api/hiring/clip/1", "/account", "/applyx", "/loginx", "/reference/abc", "/worker"]) expect(isPublicPath(p)).toBe(false);
+  it("leaves only sign-up, sign-in and candidate links open", () => {
+    for (const p of ["/", "/login", "/join", "/join/code", "/jobs/abc234", "/facility/login", "/facility/register", "/facility/forgot", "/facility/password/abc", "/apply/abc", "/api/apply/clip", "/_next/static/x.js", "/api/cron/purge-candidates"]) expect(isPublicPath(p)).toBe(true);
+    for (const p of ["/rto", "/rto/hiring", "/rto/signups", "/api/hiring/clip/1", "/account", "/applyx", "/loginx", "/joinx", "/reference/abc", "/worker", "/facility", "/facility/team", "/facility/loginx", "/ops"]) expect(isPublicPath(p)).toBe(false);
   });
 });
 

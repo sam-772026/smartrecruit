@@ -62,6 +62,7 @@ export function ImportForm() {
                     <td className="pr-3 pt-2">
                       <Pill tone={KIND[r.kind][0]}>{KIND[r.kind][1]}</Pill>
                       {r.linkByEmail && <div className="mt-1 text-xs text-muted">Already signed up with this email; the student ID will be added to their account.</div>}
+                      {r.addBirthDate && <div className="mt-1 text-xs text-muted">Date of birth added, so they can sign up themselves.</div>}
                     </td>
                     <td className="pr-3 pt-2 text-xs">{r.newUnits.join(", ") || "None"}</td>
                     <td className="pr-3 pt-2 text-xs">{r.placementHours ? `${r.placementHours.from} → ${r.placementHours.to} hours` : "No change"}</td>

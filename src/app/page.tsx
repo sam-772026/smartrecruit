@@ -4,7 +4,11 @@ import { SETTING_LABELS } from "@/lib/compliance";
 import { Avatar } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import Link from "next/link";
-import { requireStaff } from "@/lib/staff";
+import { redirect } from "next/navigation";
+import { getStaff } from "@/lib/staff";
+import { getMember } from "@/lib/member";
+import { privacyFacts } from "@/lib/privacy";
+import { buttonClass } from "@/components/ui";
 import { signOutStaff } from "./staff-actions";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +22,12 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
-  const me = await requireStaff();
+  const me = await getStaff();
+  if (!me) {
+    const m = await getMember();
+    if (m) redirect(`/${m.kind}`);
+    return <Welcome />;
+  }
   const { denied } = await searchParams;
   const [workers, facilities] = await Promise.all([
     db.worker.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, stage: true, visaType: true } }),
@@ -100,5 +109,37 @@ function PersonaButton({ kind, id, label, detail, avatar }: { kind: string; id: 
         </button>
       </form>
     </li>
+  );
+}
+
+/** The front door for everyone who isn't RTO staff. */
+function Welcome() {
+  const org = privacyFacts().org;
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col justify-center px-4 py-12 sm:px-6">
+      <span aria-hidden="true" className="mb-5 grid size-10 place-items-center rounded-[10px] bg-accent text-on-accent"><Icon name="heart" size={20} /></span>
+      <h1 className="text-[32px] font-semibold leading-tight tracking-tight sm:text-[40px]">CareMatch</h1>
+      <p className="mt-2 max-w-xl text-[17px] text-muted">Care workers trained and checked by {org}, matched to shifts at aged care, disability and community care providers.</p>
+      <div className="mt-10 grid gap-5 md:grid-cols-2">
+        <section className="flex flex-col rounded-card border border-line bg-raised p-5">
+          <Icon name="user" className="text-accent-ink" />
+          <h2 className="mt-3 font-semibold">Students and graduates</h2>
+          <p className="mt-1 flex-1 text-sm text-muted">Keep your checks in one place, get ready for work and pick up shifts near you.</p>
+          <Link href="/join" className={buttonClass("primary", "lg", "mt-5 w-full")}>Sign in or join</Link>
+        </section>
+        <section className="flex flex-col rounded-card border border-line bg-raised p-5">
+          <Icon name="calendar" className="text-accent-ink" />
+          <h2 className="mt-3 font-semibold">Care providers</h2>
+          <p className="mt-1 flex-1 text-sm text-muted">Post shifts and book workers whose checks are current, with a shortlist ranked for each shift.</p>
+          <div className="mt-5 grid gap-2 sm:grid-cols-2">
+            <Link href="/facility/login" className={buttonClass("primary", "lg", "w-full")}>Sign in</Link>
+            <Link href="/facility/register" className={buttonClass("secondary", "lg", "w-full")}>Register</Link>
+          </div>
+        </section>
+      </div>
+      <p className="mt-10 text-xs text-faint">
+        {org} staff: <Link href="/login" className="font-medium text-muted underline">staff sign-in</Link> · <Link href="/privacy" className="font-medium text-muted underline">Privacy</Link>
+      </p>
+    </main>
   );
 }
