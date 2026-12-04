@@ -204,6 +204,7 @@ export default async function RtoConsole({ searchParams }: { searchParams: Promi
                           <Pill key={i.key} tone="amber">{i.label}</Pill>
                         ))}
                         {done === items.length && expiring.length === 0 && <Pill tone="green">Ready</Pill>}
+                        {!w.privacyConsentAt && <Pill tone="grey">Privacy notice not agreed yet</Pill>}
                       </div>
                     </td>
                     <td className="tabular px-4 py-3 text-right">{worked}</td>

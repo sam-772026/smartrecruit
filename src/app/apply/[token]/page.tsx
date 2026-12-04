@@ -5,7 +5,8 @@ import { LIMITS, nextQuestion } from "@/lib/hiring/rubric";
 import { candidateAnswers, findCandidateByToken, linkState, roleDef } from "@/lib/hiring/store";
 import { answerAction, consentAction, submitAction, withdrawAction } from "../actions";
 import { CandidateRecorder } from "./CandidateRecorder";
-import { candidateNotice } from "@/lib/hiring/notice";
+import { privacyFacts } from "@/lib/privacy";
+import { CANDIDATE_CONSENT_STATEMENT, candidateSummary } from "@/content/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,6 @@ export default async function ApplyPage({ params, searchParams }: { params: Prom
 
   // 1. Notice and consent.
   if (c.status === "INVITED") {
-    const notice = candidateNotice();
     return (
       <Shell title={role.title}>
         <Card>
@@ -79,31 +79,19 @@ export default async function ApplyPage({ params, searchParams }: { params: Prom
         <Card className="space-y-2 text-sm text-muted">
           <p className="font-semibold text-ink">How your answers are used</p>
           <ul className="list-disc space-y-1 pl-4">
-            {notice.ai ? (
-              <li>Our hiring team reads your answers. An AI tool also scores the words against the same checklist for every candidate, to help us read consistently.</li>
-            ) : (
-              <li>Our hiring team reads your answers. Our system also checks the words against the same checklist for every candidate, to help us read consistently.</li>
-            )}
-            <li>
-              Only your words are assessed. If you record a video, we never assess your face, voice, accent, appearance or manner
-              {notice.ai ? ", and the AI never receives the video, your name or your email." : "."}
-            </li>
-            {notice.aiOffshore && (
-              <li>To score them, the text of your answers (not your name, email or any video) is sent to our AI provider, Anthropic, which may process it outside Australia.</li>
-            )}
-            <li>A person makes every decision about who we invite to the next round.</li>
-            <li>Your answers are stored in {notice.storedIn}, seen only by our hiring team, and deleted {role.retainDays} days after you submit. You can withdraw and delete them at any time before submitting, or ask us after.</li>
+            {candidateSummary(privacyFacts(), role.retainDays).map((p) => <li key={p}>{p}</li>)}
             <li>
               If you&apos;d prefer another format, or need an adjustment, email <a className="text-accent-ink underline" href={`mailto:${role.contactEmail}`}>{role.contactEmail}</a>. Choosing that won&apos;t count against you.
             </li>
           </ul>
+          <Link href="/privacy" target="_blank" className="inline-block font-medium text-accent-ink">Read the full privacy notice</Link>
         </Card>
         {error}
         <form action={consentAction} className="space-y-3">
           <input type="hidden" name="token" value={token} />
           <label className="flex items-start gap-3 rounded-card bg-raised p-3 text-sm">
-            <input type="checkbox" name="consent" className="mt-1" />
-            <span>I understand how my answers will be used and I&apos;m happy to continue.</span>
+            <input type="checkbox" name="consent" required className="mt-1 size-4 shrink-0" />
+            <span>{CANDIDATE_CONSENT_STATEMENT}</span>
           </label>
           <Button size="lg" className="w-full">Start</Button>
         </form>

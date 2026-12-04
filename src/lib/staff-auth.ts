@@ -66,6 +66,7 @@ export function safeNext(next: unknown): string {
 export function isPublicPath(path: string): boolean {
   return (
     path === "/login" ||
+    path === "/privacy" ||
     path === "/favicon.ico" ||
     path === "/manifest.webmanifest" ||
     path.startsWith("/_next/") ||

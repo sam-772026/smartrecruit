@@ -15,16 +15,18 @@ const when = (d: Date) => d.toLocaleString("en-AU", { timeZone: "Australia/Sydne
 /** Names for subjects like candidate:abc, so the log reads as sentences. Deleted ones keep their id. */
 async function subjectNames(subjects: string[]) {
   const ids = (prefix: string) => subjects.filter((s) => s.startsWith(prefix + ":")).map((s) => s.slice(prefix.length + 1));
-  const [cands, roles, staff, clips] = await Promise.all([
+  const [cands, roles, staff, clips, workers] = await Promise.all([
     db.roleCandidate.findMany({ where: { id: { in: ids("candidate") } }, select: { id: true, name: true, roleId: true } }),
     db.hiringRole.findMany({ where: { id: { in: ids("role") } }, select: { id: true, title: true } }),
     db.staffUser.findMany({ where: { id: { in: ids("staff") } }, select: { id: true, name: true } }),
     db.roleAnswerClip.findMany({ where: { id: { in: ids("roleclip") } }, select: { id: true, candidate: { select: { id: true, name: true, roleId: true } } } }),
+    db.worker.findMany({ where: { id: { in: ids("worker") } }, select: { id: true, name: true } }),
   ]);
   const m = new Map<string, { text: string; href?: string }>();
   for (const c of cands) m.set(`candidate:${c.id}`, { text: c.name, href: `/rto/hiring/${c.roleId}/c/${c.id}` });
   for (const r of roles) m.set(`role:${r.id}`, { text: r.title, href: `/rto/hiring/${r.id}` });
   for (const s of staff) m.set(`staff:${s.id}`, { text: s.name });
+  for (const w of workers) m.set(`worker:${w.id}`, { text: w.name });
   for (const c of clips) m.set(`roleclip:${c.id}`, { text: `${c.candidate.name}'s recording`, href: `/rto/hiring/${c.candidate.roleId}/c/${c.candidate.id}` });
   return m;
 }

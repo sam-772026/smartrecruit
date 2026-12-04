@@ -1,6 +1,9 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { db } from "./db";
+import { needsPrivacyConsent } from "@/content/privacy";
+import { privacyFacts } from "./privacy";
 
 /**
  * Demo sign-in. The pilot replaces this with a one-time code by SMS or email for workers
@@ -21,6 +24,12 @@ export async function getSession(): Promise<Session | null> {
 export async function requireSession(kind: Session["kind"]): Promise<Session> {
   const s = await getSession();
   if (!s || s.kind !== kind) redirect("/");
+  // Workers agree to the privacy notice before anything else in the app.
+  if (kind === "worker") {
+    const w = await db.worker.findUnique({ where: { id: s.id }, select: { privacyConsentAt: true, privacyConsentVersion: true } });
+    if (!w) redirect("/");
+    if (needsPrivacyConsent(w, privacyFacts())) redirect("/worker/privacy?first=1");
+  }
   return s;
 }
 

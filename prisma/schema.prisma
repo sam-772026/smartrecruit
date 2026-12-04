@@ -108,6 +108,9 @@ model Worker {
   alertRadiusKm     Int           @default(15)
   // Also email each alert (only when the server has SMTP set up).
   alertEmail        Boolean       @default(true)
+  // Privacy notice: when the worker ticked the box, and which version of the notice they agreed to.
+  privacyConsentAt      DateTime?
+  privacyConsentVersion String?
 
   credentials       Credential[]
   badges            Badge[]
@@ -570,6 +573,7 @@ model RoleCandidate {
   expiresAt    DateTime?
   status       CandidateStatus  @default(INVITED)
   consentAt    DateTime?
+  consentVersion String? // which version of the privacy notice they agreed to
   answers      Json             @default("[]") // [{questionId, answer, clipId?}]
   result       Json? // RoleResult from the scorer
   score        Int?
