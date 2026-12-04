@@ -152,6 +152,7 @@ export type ChangeEntry = {
 
 /** Newest first. Add new entries at the top. */
 export const WHATS_NEW: ChangeEntry[] = [
+  { date: "2026-12-05", module: "rto-console", href: "/rto/signups", title: "RTO console pages open straight away", body: "Pages such as Sign-ups no longer send you back to the start page when you came in through Staff accounts or reopened your browser. The start page also says what to do when there are no students or facilities yet." },
   { date: "2026-12-05", module: "worker-app", href: "/rto/signups", title: "Students sign up themselves", body: "Students sign in with their email and a code, with no password. A new student whose student ID and date of birth match your VETtrak import goes straight in; anyone else waits under Sign-ups for you to approve." },
   { date: "2026-12-05", module: "facility-portal", href: "/rto/facilities", title: "Facilities register and manage their own team", body: "Care providers can register themselves and post shifts once you approve them, or you can add one and email its contact an invite link. Each person signs in with their own password, can reset it by email, and facility admins add their own team." },
   { date: "2026-12-05", module: "rto-console", href: "/rto/hiring", title: "One sign-up link for a job", body: "Make a single link for a role to put in a job ad. Candidates give their name, email and mobile, confirm with an emailed code and start answering straight away. Private invite links are now emailed too." },

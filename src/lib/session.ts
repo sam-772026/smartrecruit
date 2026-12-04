@@ -37,6 +37,15 @@ export const getSession = cache(async (): Promise<Session | null> => {
 });
 
 export async function requireSession(kind: Session["kind"]): Promise<Session> {
+  // The RTO console and ops queue are for staff. Any signed-in staff member may open them, whatever
+  // view they last picked on the home page (or none, e.g. after reopening the browser or coming in
+  // through Staff accounts).
+  if (kind === "rto" || kind === "ops") {
+    const staff = await getStaff();
+    if (!staff) redirect(`/login`);
+    const picked = await getSession();
+    return picked?.kind === kind && picked.via === "staff" ? picked : { kind, id: kind === "rto" ? "rto" : staff.name, via: "staff" };
+  }
   const s = await getSession();
   if (!s || s.kind !== kind) {
     const staff = await getStaff();

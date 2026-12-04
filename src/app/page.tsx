@@ -48,7 +48,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <h1 className="text-[32px] font-semibold leading-tight tracking-tight sm:text-[40px]">CareMatch</h1>
         <p className="mt-2 text-[17px] text-muted">Trained by us, verified once, ready for every shift.</p>
         <p className="mt-4 text-sm text-muted">
-          {process.env.DEMO_MODE === "1" ? "Demo site, Western Sydney. Choose who to sign in as. Everyone here is fictional sample data." : "Choose who to sign in as."}
+          {process.env.DEMO_MODE === "1" ? "Demo site, Western Sydney. Choose who to sign in as. Everyone here is fictional sample data." : "Open the RTO console, or see the app exactly as a student or facility sees it."}
         </p>
       </div>
 
@@ -57,12 +57,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           {workers.map((w) => (
             <PersonaButton key={w.id} kind="worker" id={w.id} label={w.name} detail={`${STAGE_LABEL[w.stage]}${w.visaType === "STUDENT" ? " · student visa" : ""}`} avatar />
           ))}
+          {workers.length === 0 && (
+            <EmptyNote>No students yet. Import them from VETtrak under <Link href="/rto/import" className="font-medium text-accent-ink">Import records</Link>; they then sign in themselves at <span className="font-medium text-ink">/join</span>.</EmptyNote>
+          )}
         </Group>
 
         <Group icon="calendar" title="Facility portal" note="Post shifts, see a compliant shortlist, book.">
           {facilities.map((f) => (
             <PersonaButton key={f.id} kind="facility" id={f.id} label={f.name} detail={SETTING_LABELS[f.setting]} />
           ))}
+          {facilities.length === 0 && (
+            <EmptyNote>No facilities yet. Add one and invite its contact under <Link href="/rto/facilities" className="font-medium text-accent-ink">Facilities</Link>, or they register at <span className="font-medium text-ink">/facility/register</span>.</EmptyNote>
+          )}
         </Group>
 
         <div className="space-y-5">
@@ -91,6 +97,10 @@ function Group({ icon, title, note, children }: { icon: IconName; title: string;
       <ul className="p-1.5">{children}</ul>
     </section>
   );
+}
+
+function EmptyNote({ children }: { children: React.ReactNode }) {
+  return <li className="px-2.5 py-2 text-[13px] text-muted">{children}</li>;
 }
 
 function PersonaButton({ kind, id, label, detail, avatar }: { kind: string; id: string; label: string; detail: string; avatar?: boolean }) {
